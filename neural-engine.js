@@ -125,16 +125,16 @@
   ];
   const ACADEMIC_PATTERNS = [
     /ماجستير|master|msc/i, /دكتوراه|دكتوراة|phd|doctorate/i,
-    /معدل|gpa|grade point|تراكمي/i, /بداية قيد|تاريخ القيد|تاريخ التسجيل|registration date/i,
+    /معدل|gpa|grade point|تراكمي/i, /بدايه قيد|تاريخ القيد|تاريخ التسجيل|registration date/i,
     /الترم الاول|الفصل الاول|الفصل الدراسي الاول|semester\s*1|first semester/i,
     /الترم الثاني|الفصل الثاني|الفصل الدراسي الثاني|semester\s*2|second semester/i,
     /كود|code|رمز المقرر/i, /مقرر|المادة|اسم المادة|course|subject/i,
     /ساعات|الساعات المعتمدة|credit hours|hours/i, /تقدير|درجة|grade|mark/i,
     /كود.{0,30}(مقرر|مادة)|course.{0,30}(code|subject)/i,
-    /موضوع البحث|موضوع الرسالة|عنوان الرسالة|thesis.{0,12}title/i,
+    /موضوع البحث|موضوع الرساله|عنوان الرساله|thesis.{0,12}title/i,
     /باللغة الانجليزية|باللغة الإنجليزية|english.{0,12}title/i,
-    /موافقة مجلس الكلية|موافقة الكلية|faculty approval/i,
-    /موافقة رئيس الجامعة|مجلس الجامعة|university approval/i
+    /موافقه مجلس الكليه|موافقه الكليه|faculty approval/i,
+    /موافقه رئيس الجامعه|مجلس الجامعه|university approval/i
   ];
   const ACADEMIC_TEMPLATES = [
     ["masterHeader",["ماجستير - هندسة مدنية - كلية الهندسة","Master of Science registration","بيانات قيد الماجستير"]],
@@ -143,8 +143,8 @@
     ["registrationDate",["بداية قيد 2024/10/01","تاريخ التسجيل 2023-09-15","Registration Date 2022/10/01"]],
     ["semester1",["الترم الأول","الفصل الدراسي الأول","First Semester"]],
     ["semester2",["الترم الثاني","الفصل الدراسي الثاني","Second Semester"]],
-    ["columnCode",["كود المقرر","Course Code","رمز المادة"]],
-    ["columnSubject",["اسم المقرر","المادة","Course Subject"]],
+    ["columnCode",["كود","كود المقرر","Course Code","Course ID","رمز المقرر","رمز المادة"]],
+    ["columnSubject",["اسم المقرر","اسم المادة","Course Subject","Course Title","المقرر الدراسي"]],
     ["columnHours",["الساعات المعتمدة","عدد الساعات","Credit Hours"]],
     ["columnGrade",["التقدير","الدرجة","Grade"]],
     ["courseRow",["عام 601 منهجية البحث العلمي 3.0 جيد جدا","MTH 601 Advanced Mathematics 3 A","كود 602 مقرر متقدم 2 ممتاز"]],
@@ -175,7 +175,7 @@
     };
     const examples=[];
     ACADEMIC_TEMPLATES.forEach(([name,phrases])=>phrases.forEach(phrase=>examples.push({x:vectorize(phrase),y:ACADEMIC_CLASSES.indexOf(name)})));
-    for(let epoch=0;epoch<140;epoch++){
+    for(let epoch=0;epoch<260;epoch++){
       examples.forEach(({x,y})=>{
         const {h,p}=forwardAcademic(x), dz=p.map((v,k)=>v-(k===y?1:0)), old=model.w2.map(r=>r.slice()), rate=0.065;
         for(let j=0;j<hiddenCount;j++)for(let k=0;k<outputCount;k++)model.w2[j][k]-=rate*h[j]*dz[k];
