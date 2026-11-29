@@ -158,6 +158,12 @@
           unclassifiedRows: analysis.summary.unclassifiedRows,
           candidateTypes: analysis.summary.candidateTypes
         };
+        if (window.CUAdvancedEngines) {
+          patch.advancedExtractionAudit = window.CUAdvancedEngines.audit(snapshot, analysis);
+        }
+        if (window.CUNormalizationEngine && patch.personal) {
+          patch.personal = window.CUNormalizationEngine.normalizeRecord({ personal: patch.personal }).personal;
+        }
       } catch (engineError) {}
     }
 
