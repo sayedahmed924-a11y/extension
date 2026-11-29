@@ -115,5 +115,85 @@
     return { fields: best, trainedSamples, candidates: candidates.length };
   }
 
-  root.CUFieldNeural = Object.freeze({ rank, version: "0.1.0", classes: CLASSES.slice() });
+
+  // Academic-document classifier: a tiny offline MLP trained on curated label patterns.
+  // It is deliberately used as a high-confidence hint, never as sole proof of a student's data.
+  const ACADEMIC_CLASSES = [
+    "masterHeader","phdHeader","gpa","registrationDate","semester1","semester2",
+    "columnCode","columnSubject","columnHours","columnGrade","courseRow",
+    "thesisArabic","thesisEnglish","facultyApproval","universityApproval"
+  ];
+  const ACADEMIC_PATTERNS = [
+    /ماجستير|master|msc/i, /دكتوراه|دكتوراة|phd|doctorate/i,
+    /معدل|gpa|grade point|تراكمي/i, /بداية قيد|تاريخ القيد|تاريخ التسجيل|registration date/i,
+    /الترم الاول|الفصل الاول|الفصل الدراسي الاول|semester\s*1|first semester/i,
+    /الترم الثاني|الفصل الثاني|الفصل الدراسي الثاني|semester\s*2|second semester/i,
+    /كود|code|رمز المقرر/i, /مقرر|المادة|اسم المادة|course|subject/i,
+    /ساعات|الساعات المعتمدة|credit hours|hours/i, /تقدير|درجة|grade|mark/i,
+    /كود.{0,30}(مقرر|مادة)|course.{0,30}(code|subject)/i,
+    /موضوع البحث|موضوع الرسالة|عنوان الرسالة|thesis.{0,12}title/i,
+    /باللغة الانجليزية|باللغة الإنجليزية|english.{0,12}title/i,
+    /موافقة مجلس الكلية|موافقة الكلية|faculty approval/i,
+    /موافقة رئيس الجامعة|مجلس الجامعة|university approval/i
+  ];
+  const ACADEMIC_TEMPLATES = [
+    ["masterHeader",["ماجستير - هندسة مدنية - كلية الهندسة","Master of Science registration","بيانات قيد الماجستير"]],
+    ["phdHeader",["دكتوراه - هندسة كهربائية - كلية الهندسة","PhD registration","بيانات قيد الدكتوراه"]],
+    ["gpa",["المعدل التراكمي العام 3.45","المعدل التراكمي 3.20","Cumulative GPA: 3.5"]],
+    ["registrationDate",["بداية قيد 2024/10/01","تاريخ التسجيل 2023-09-15","Registration Date 2022/10/01"]],
+    ["semester1",["الترم الأول","الفصل الدراسي الأول","First Semester"]],
+    ["semester2",["الترم الثاني","الفصل الدراسي الثاني","Second Semester"]],
+    ["columnCode",["كود المقرر","Course Code","رمز المادة"]],
+    ["columnSubject",["اسم المقرر","المادة","Course Subject"]],
+    ["columnHours",["الساعات المعتمدة","عدد الساعات","Credit Hours"]],
+    ["columnGrade",["التقدير","الدرجة","Grade"]],
+    ["courseRow",["عام 601 منهجية البحث العلمي 3.0 جيد جدا","MTH 601 Advanced Mathematics 3 A","كود 602 مقرر متقدم 2 ممتاز"]],
+    ["thesisArabic",["موضوع الرسالة باللغة العربية","عنوان البحث","موضوع البحث"]],
+    ["thesisEnglish",["Thesis Title in English","موضوع الرسالة باللغة الإنجليزية","English Research Title"]],
+    ["facultyApproval",["موافقة مجلس الكلية بتاريخ 2024/06/10","Faculty Approval Date","قرار مجلس الكلية"]],
+    ["universityApproval",["موافقة رئيس الجامعة بتاريخ 2024/08/01","University Council Approval","مجلس الجامعة"]],
+  ];
+  const academicNet = (() => {
+    const inputCount = ACADEMIC_PATTERNS.length, hiddenCount = 18, outputCount = ACADEMIC_CLASSES.length;
+    let seed = 671239;
+    const random = () => { seed = seed * 48271 % 2147483647; return (seed / 1073741823.5) - 1; };
+    const model = {
+      w1: Array.from({length:inputCount},()=>Array.from({length:hiddenCount},()=>random()*0.08)),
+      b1: Array(hiddenCount).fill(0),
+      w2: Array.from({length:hiddenCount},()=>Array.from({length:outputCount},()=>random()*0.08)),
+      b2: Array(outputCount).fill(0)
+    };
+    const vectorize = text => {
+      const s = String(text || "").replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").toLowerCase();
+      return ACADEMIC_PATTERNS.map(re => re.test(s) ? 1 : 0);
+    };
+    const forwardAcademic = x => {
+      const h=model.b1.map((b,j)=>Math.tanh(b+x.reduce((sum,v,i)=>sum+v*model.w1[i][j],0)));
+      const z=model.b2.map((b,k)=>b+h.reduce((sum,v,j)=>sum+v*model.w2[j][k],0));
+      const mx=Math.max(...z), ex=z.map(v=>Math.exp(v-mx)), total=ex.reduce((a,b)=>a+b,0);
+      return {h,p:ex.map(v=>v/total)};
+    };
+    const examples=[];
+    ACADEMIC_TEMPLATES.forEach(([name,phrases])=>phrases.forEach(phrase=>examples.push({x:vectorize(phrase),y:ACADEMIC_CLASSES.indexOf(name)})));
+    for(let epoch=0;epoch<140;epoch++){
+      examples.forEach(({x,y})=>{
+        const {h,p}=forwardAcademic(x), dz=p.map((v,k)=>v-(k===y?1:0)), old=model.w2.map(r=>r.slice()), rate=0.065;
+        for(let j=0;j<hiddenCount;j++)for(let k=0;k<outputCount;k++)model.w2[j][k]-=rate*h[j]*dz[k];
+        for(let k=0;k<outputCount;k++)model.b2[k]-=rate*dz[k];
+        for(let j=0;j<hiddenCount;j++){
+          const dh=(1-h[j]*h[j])*dz.reduce((sum,d,k)=>sum+d*old[j][k],0);
+          for(let i=0;i<inputCount;i++)model.w1[i][j]-=rate*x[i]*dh;
+          model.b1[j]-=rate*dh;
+        }
+      });
+    }
+    return text => {
+      const x=vectorize(text), {p}=forwardAcademic(x);
+      const order=p.map((confidence,index)=>({confidence,index})).sort((a,b)=>b.confidence-a.confidence);
+      const top=order[0], margin=top.confidence-order[1].confidence;
+      return {type:top.confidence>=0.58 && margin>=0.12 ? ACADEMIC_CLASSES[top.index] : "", confidence:top.confidence, margin};
+    };
+  })();
+
+  root.CUFieldNeural = Object.freeze({ rank, classifyAcademicText: academicNet, version: "0.2.0", classes: CLASSES.concat(ACADEMIC_CLASSES) });
 })(typeof globalThis !== "undefined" ? globalThis : window);
