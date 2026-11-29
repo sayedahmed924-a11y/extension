@@ -67,7 +67,7 @@
   }
 
   function train(x, target) {
-    const { h, p } = forward(x), rate = 0.055;
+    const { h, p } = forward(x), rate = 0.09;
     const dz = p.map((v, i) => v - (i === target ? 1 : 0));
     const oldW2 = net.w2.map(row => row.slice());
     for (let j = 0; j < HIDDEN; j++) {
@@ -97,7 +97,7 @@
     // Learn from high-signal labels on the current university page.
     const signature = candidates.map(c => c.target + ":" + c.x.join("")).join("|");
     if (signature && signature !== lastTrainingSignature) {
-      for (let epoch = 0; epoch < 6; epoch++) candidates.forEach(c => train(c.x, c.target));
+      for (let epoch = 0; epoch < 60; epoch++) candidates.forEach(c => train(c.x, c.target));
       lastTrainingSignature = signature;
     }
 
