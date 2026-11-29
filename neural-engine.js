@@ -132,9 +132,12 @@
     /ساعات|الساعات المعتمدة|credit hours|hours/i, /تقدير|درجة|grade|mark/i,
     /كود.{0,30}(مقرر|مادة)|course.{0,30}(code|subject)/i,
     /موضوع البحث|موضوع الرساله|عنوان الرساله|thesis.{0,12}title/i,
-    /باللغة الانجليزية|باللغة الإنجليزية|english.{0,12}title/i,
+    /باللغه الانجليزيه|english.{0,12}title/i,
     /موافقه مجلس الكليه|موافقه الكليه|faculty approval/i,
-    /موافقه رئيس الجامعه|مجلس الجامعه|university approval/i
+    /موافقه رئيس الجامعه|مجلس الجامعه|university approval/i,
+    /باللغه العربيه|arabic.{0,12}title/i,
+    /كود المقرر|course code|course id/i,
+    /اسم المقرر|اسم الماده|course subject|course title/i
   ];
   const ACADEMIC_TEMPLATES = [
     ["masterHeader",["ماجستير - هندسة مدنية - كلية الهندسة","Master of Science registration","بيانات قيد الماجستير"]],
@@ -149,7 +152,7 @@
     ["columnGrade",["التقدير","الدرجة","Grade"]],
     ["courseRow",["عام 601 منهجية البحث العلمي 3.0 جيد جدا","MTH 601 Advanced Mathematics 3 A","كود 602 مقرر متقدم 2 ممتاز"]],
     ["thesisArabic",["موضوع الرسالة باللغة العربية","عنوان البحث","موضوع البحث"]],
-    ["thesisEnglish",["Thesis Title in English","موضوع الرسالة باللغة الإنجليزية","English Research Title"]],
+    ["thesisEnglish",["Thesis Title in English","موضوع الرساله باللغه الانجليزيه","English Research Title"]],
     ["facultyApproval",["موافقة مجلس الكلية بتاريخ 2024/06/10","Faculty Approval Date","قرار مجلس الكلية"]],
     ["universityApproval",["موافقة رئيس الجامعة بتاريخ 2024/08/01","University Council Approval","مجلس الجامعة"]],
   ];
