@@ -24,7 +24,11 @@
     },
     parseDate: function (text) {
       if (!text) return "";
-      const m = text.match(/(\d{4}[\-\/\.]\d{1,2}[\-\/\.]\d{1,2})|(\d{1,2}[\-\/\.]\d{1,2}[\-\/\.]\d{4})/);
+      const western = String(text).replace(/[٠-٩۰-۹]/g, digit => {
+        const code = digit.charCodeAt(0);
+        return String(code >= 0x06F0 ? code - 0x06F0 : code - 0x0660);
+      });
+      const m = western.match(/(\d{4}[\-\/.]\d{1,2}[\-\/.]\d{1,2})|(\d{1,2}[\-\/.]\d{1,2}[\-\/.]\d{4})/);
       return m ? m[0].replace(/[\-\.]/g, "/") : "";
     }
   };
