@@ -1,0 +1,466 @@
+/**
+ * محرك الاستخراج فائق السرعة - كلية الهندسة جامعة القاهرة
+ * يستخدم textContent لقراءة النوافذ حتى لو كانت مخفية (visibility: hidden)، ويفحص كافة الأطر دفعة واحدة
+ */
+(function () {
+  "use strict";
+
+  const NLP = {
+    normalize: function (str) {
+      if (!str) return "";
+      return String(str)
+        .trim()
+        .toLowerCase()
+        .replace(/[\u064B-\u065F\u0670ـ]/g, "")
+        .replace(/[أإآ]/g, "ا")
+        .replace(/ة/g, "ه")
+        .replace(/ى/g, "ي")
+        .replace(/[^\w\s\u0600-\u06FF]/gi, " ")
+        .replace(/\s+/g, " ");
+    },
+    parseDate: function (text) {
+      if (!text) return "";
+      const m = text.match(/(\d{4}[\-\/\.]\d{1,2}[\-\/\.]\d{1,2})|(\d{1,2}[\-\/\.]\d{1,2}[\-\/\.]\d{4})/);
+      return m ? m[0].replace(/[\-\.]/g, "/") : "";
+    }
+  };
+
+  // قراءة النص بغض النظر عن حالة الإظهار CSS visibility:hidden
+  const getText = (el) => (el ? (el.textContent || "").replace(/\s+/g, " ").trim() : "");
+  const getRowText = (tr) => Array.from(tr.cells || tr.children || []).map(c => getText(c)).join(" ").trim();
+
+  function getFieldLabelText(el) {
+    let labels = [];
+    if (el.id) {
+      const lbl = el.ownerDocument.querySelector(`label[for="${el.id}"]`);
+      if (lbl) labels.push(getText(lbl));
+    }
+    const formItem = el.closest(".x-form-item");
+    if (formItem) {
+      const itemLbl = formItem.querySelector(".x-form-item-label, label");
+      if (itemLbl) labels.push(getText(itemLbl));
+    }
+    let td = el.closest("td");
+    for (let i = 0; i < 3 && td; i++) {
+      if (td.previousElementSibling) {
+        const prevTxt = getText(td.previousElementSibling);
+        if (prevTxt.length > 1) labels.push(prevTxt);
+      }
+      td = td.parentElement?.closest("td");
+    }
+    return labels.join(" ").replace(/\s+/g, " ");
+  }
+
+  function extractDocumentData(doc) {
+    if (!doc || !doc.body) return null;
+    const pageText = (doc.body.textContent || "").replace(/\s+/g, " ");
+    if (pageText.length < 15) return null;
+
+    let patch = {};
+    let hasNewData = false;
+
+    // 1. البيانات الشخصية
+    const allControls = Array.from(doc.querySelectorAll("input, select, textarea"));
+    let p = {};
+
+    allControls.forEach(el => {
+      if (el.type === "hidden") return;
+      const id = (el.id || "").toLowerCase();
+      const nameAttr = (el.name || "").toLowerCase();
+      const labelTxt = getFieldLabelText(el);
+      const val = el.value?.trim() || "";
+
+      if (val && !p.arName) {
+        if (id.includes("arname") || nameAttr.includes("arname") ||
+            labelTxt.includes("اسم باللغة العربية") || labelTxt.includes("الاسم باللغة العربية") || labelTxt.includes("شهادة الميلاد")) {
+          if (/[\u0600-\u06FF]{2,}/.test(val)) p.arName = val;
+        }
+      }
+
+      if (val && !p.enName) {
+        if (id.includes("enname") || nameAttr.includes("enname") ||
+            labelTxt.includes("اسم باللغة الانجليزية") || labelTxt.includes("الاسم باللغة الانجليزية") || labelTxt.includes("جواز السفر")) {
+          if (/^[A-Za-z\s.\-']{3,}$/.test(val)) p.enName = val;
+        }
+      }
+
+      if (val && !p.nationalId) {
+        if (id.includes("idno") || labelTxt.includes("الرقم القومي") || val.match(/^[23]\d{13}$/)) {
+          const nm = val.match(/[23]\d{13}/);
+          if (nm) p.nationalId = nm[0];
+        }
+      }
+
+      if (el.tagName === "SELECT" && el.selectedIndex >= 0 && !p.birthCountry) {
+        const selText = getText(el.options[el.selectedIndex]);
+        const isCountryField = labelTxt.includes("دولة محافظة الميلاد") || id.includes("ddl_countries") || id.includes("country");
+        if (isCountryField && selText && !selText.includes("اختر")) {
+          p.birthCountry = selText;
+        }
+      }
+    });
+
+    if (!p.arName) {
+      const m = pageText.match(/(?:اسم الطالب|الاسم)\s*[:]\s*([^\r\n\t,–\-]+?)(?=\s*(?:فصل الالتحاق|الجنسية|الرقم|تاريخ|بداية قيد|$))/);
+      if (m && !m[1].includes("جامعة") && !m[1].includes("كلية") && m[1].trim().length > 4) {
+        p.arName = m[1].trim();
+      }
+    }
+    if (!p.nationalId) {
+      const nm = pageText.match(/[23]\d{13}/);
+      if (nm) p.nationalId = nm[0];
+    }
+
+    const dayEl = doc.querySelector('input[id*="BirthDay"], select[id*="BirthDay"]');
+    const monthEl = doc.querySelector('select[id*="BirthMonth"], input[id*="BirthMonth"]');
+    const yearEl = doc.querySelector('input[id*="BirthYear"], select[id*="BirthYear"]');
+
+    if (dayEl && yearEl && dayEl.value && yearEl.value) {
+      const d = dayEl.value.trim();
+      const m = monthEl && monthEl.selectedIndex >= 0 ? getText(monthEl.options[monthEl.selectedIndex]) : (monthEl?.value || "1");
+      const y = yearEl.value.trim();
+      p.dob = `${d} / ${m} / ${y}`;
+    }
+
+    if (p.arName || p.enName || p.nationalId || p.birthCountry) {
+      patch.personal = p;
+      if (p.arName) patch.studentName = p.arName;
+      if (p.enName) patch.studentNameEn = p.enName;
+      hasNewData = true;
+    }
+
+    // 2. استخراج كشف الدرجات مباشرة من الجدول الداخلي باستخدام textContent
+    // جمع جداول كشف الدرجات الفعلية فقط، مع استبعاد الجداول الحاوية.
+    // تُعكس أولوية ربط الجداول بعلامات «بداية قيد»، بينما يظل ترتيب الصفوف
+    // داخل كل جدول كما هو دون عكس المواد نفسها.
+    let transcriptTables = Array.from(
+      doc.querySelectorAll("#cont_win_3002_divTranscript table, [id*='divTranscript'] table")
+    ).filter(t => !t.querySelector("table"));
+
+    if (transcriptTables.length === 0) {
+      transcriptTables = Array.from(doc.querySelectorAll("table")).filter(tbl => {
+        if (tbl.querySelector("table")) return false;
+        const txt = getText(tbl);
+        return txt.includes("كود") &&
+          (txt.includes("المادة") || txt.includes("مقرر")) &&
+          (txt.includes("التقدير") || txt.includes("درجة"));
+      });
+    }
+
+    if (transcriptTables.length > 0) {
+      let curStage = "master";
+      let detectedStage = "master";
+      let masterCourses = [];
+      let phdCourses = [];
+      let masterRegDate = "";
+      let phdRegDate = "";
+      let masterGpa = "-";
+      let phdGpa = "-";
+      let overallGpa = "-";
+      let detectedDept = "";
+
+      const normCourseCode = (c) => NLP.normalize(c).replace(/\s+/g, "");
+      const failingGrades = new Set(["F", "FA", "W", "I", "UW", "NP", "غ", "راسب"]);
+
+      let colMap = { code: 3, subject: 2, hours: 1, grade: 0 };
+      const tableRows = transcriptTables.map(tbl => Array.from(tbl.querySelectorAll("tr")));
+
+      // تحديد آخر «بداية قيد» في ترتيب الشهادة الأصلي أولاً،
+      // حتى لا يؤدي عكس جداول الترمين إلى اختيار بداية قيد أقدم أو مختلفة.
+      let lastRegistrationTableIndex = -1;
+      let lastRegistrationRowIndex = -1;
+      for (let tableIndex = 0; tableIndex < tableRows.length; tableIndex++) {
+        for (let rowIndex = 0; rowIndex < tableRows[tableIndex].length; rowIndex++) {
+          if (NLP.normalize(getRowText(tableRows[tableIndex][rowIndex])).includes("بدايه قيد")) {
+            lastRegistrationTableIndex = tableIndex;
+            lastRegistrationRowIndex = rowIndex;
+          }
+        }
+      }
+
+      // الاحتفاظ بآخر بداية قيد وما يليها فقط.
+      // جدول بداية القيد يظل أولاً، ثم تُعكس جداول الفصول التالية
+      // ليظهر الترم الأول قبل الترم الثاني، دون عكس صفوف المواد داخل أي جدول.
+      let rows = [];
+      if (lastRegistrationTableIndex >= 0) {
+        const registrationRows = tableRows[lastRegistrationTableIndex].slice(lastRegistrationRowIndex);
+        const semesterRows = tableRows
+          .slice(lastRegistrationTableIndex + 1)
+          .reverse()
+          .flat();
+        rows = registrationRows.concat(semesterRows);
+      } else {
+        rows = tableRows.flat();
+      }
+
+      // جلب المواد صفاً بصف واحدة تلو الأخرى مع حفظ رقم الصف الفعلي rowIndex
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        const textRow = getRowText(r);
+        const normRow = NLP.normalize(textRow);
+
+        // اسم الطالب إن وجد في الهيدر
+        if (textRow.includes("اسم الطالب:") && !p.arName) {
+          const nm = textRow.match(/اسم الطالب\s*:\s*([^\n\r]+)/);
+          if (nm) {
+            patch.studentName = nm[1].trim();
+            patch.personal = patch.personal || {};
+            patch.personal.arName = patch.studentName;
+          }
+        }
+
+        // المعدل التراكمي العام أو الفصلي
+        if (textRow.includes("المعدل التراكمى العام")) {
+          const gm = textRow.match(/([\d\.]+)/);
+          if (gm) overallGpa = gm[1];
+        } else if (textRow.includes("المعدل التراكمى")) {
+          const gm = textRow.match(/([\d\.]+)/);
+          if (gm && gm[1] !== "0" && gm[1] !== "0.0") {
+            if (curStage === "master") masterGpa = gm[1];
+            else phdGpa = gm[1];
+          }
+        }
+
+        // عناوين المراحل والفصول
+        const isHeaderRow = r.querySelector("td[colspan]") || normRow.includes("بداية قيد");
+        if (isHeaderRow && (normRow.includes("ماجستير") || normRow.includes("دكتوراه") || normRow.includes("تجزئة"))) {
+          if (normRow.includes("دكتوراه")) {
+            curStage = "phd";
+            detectedStage = "phd";
+          } else if (normRow.includes("ماجستير")) {
+            curStage = "master";
+            detectedStage = "master";
+          } else if (normRow.includes("تجزئة")) {
+            curStage = "phd";
+            detectedStage = "phd";
+          }
+
+          const bDate = textRow.match(/\(([^)]+)\)/);
+          if (bDate) {
+            const parsedD = NLP.parseDate(bDate[1]);
+            if (curStage === "master" && !masterRegDate) masterRegDate = parsedD;
+            if (curStage === "phd") phdRegDate = parsedD;
+          }
+
+          const deptMatch = textRow.match(/(?:ماجستير|دكتوراه|تجزئة دكتوراه)\s*[-–]\s*([^-–]+)\s*[-–]/);
+          if (deptMatch && !detectedDept) {
+            detectedDept = deptMatch[1].trim();
+          }
+          continue;
+        }
+
+        // رؤوس الأعمدة
+        if (textRow.includes("كود") && (textRow.includes("مقرر") || textRow.includes("المادة"))) {
+          const ths = Array.from(r.querySelectorAll("td, th")).map(c => NLP.normalize(getText(c)));
+          ths.forEach((colTitle, idx) => {
+            if (colTitle.includes("كود")) colMap.code = idx;
+            else if (colTitle.includes("مقرر") || colTitle.includes("ماده")) colMap.subject = idx;
+            else if (colTitle.includes("ساع")) colMap.hours = idx;
+            else if (colTitle.includes("تقدير") || colTitle.includes("درج")) colMap.grade = idx;
+          });
+          continue;
+        }
+
+        // صفوف المواد
+        const cells = r.querySelectorAll("td");
+        if (cells.length >= 4) {
+          const code = getText(cells[colMap.code]);
+          const subject = getText(cells[colMap.subject]);
+          const hours = getText(cells[colMap.hours]) || "3.0";
+          const grade = getText(cells[colMap.grade]);
+
+          if (code && subject && !code.includes("كود") && hours !== "0.0" && hours !== "0" && grade !== "" && !grade.includes("معفى") && !grade.includes("UNKNOWN")) {
+            // رقم تسلسلي موحد يحافظ على ترتيب الصفوف حتى عند تعدد الجداول.
+            const rowIndex = i;
+            const courseObj = { code, subject, hours, grade, rowIndex };
+            const targetArr = curStage === "master" ? masterCourses : phdCourses;
+            const nCode = normCourseCode(code);
+            const existingIdx = targetArr.findIndex(c => normCourseCode(c.code) === nCode);
+
+            if (existingIdx === -1) {
+              targetArr.push(courseObj);
+            } else if (failingGrades.has(targetArr[existingIdx].grade.toUpperCase()) && !failingGrades.has(grade.toUpperCase())) {
+              targetArr[existingIdx] = { ...courseObj, rowIndex: targetArr[existingIdx].rowIndex };
+            }
+          }
+        }
+      }
+
+      masterCourses.sort((a, b) => a.rowIndex - b.rowIndex);
+      phdCourses.sort((a, b) => a.rowIndex - b.rowIndex);
+
+      if (overallGpa !== "-") {
+        if (detectedStage === "phd") phdGpa = overallGpa;
+        else masterGpa = overallGpa;
+      }
+
+      patch.hasTranscript = true;
+      patch.masterCourses = masterCourses;
+      patch.phdCourses = phdCourses;
+      if (masterCourses.length > 0) {
+        patch.masterGpa = masterGpa;
+        if (masterRegDate) patch.masterRegDate = masterRegDate;
+      }
+      if (phdCourses.length > 0) {
+        patch.phdGpa = phdGpa;
+        if (phdRegDate) patch.phdRegDate = phdRegDate;
+      }
+      if (masterCourses.length > 0 || phdCourses.length > 0) {
+        hasNewData = true;
+      }
+
+      if (detectedDept) patch.department = detectedDept;
+      patch.detectedLatestStage = detectedStage;
+    }
+
+    // 3. استخراج موضوع البحث
+    let arThesis = "", enThesis = "", facDate = "", univDate = "";
+    allControls.forEach(el => {
+      const id = (el.id || "").toLowerCase();
+      const val = (el.value !== undefined ? el.value : getText(el)).trim();
+      if (!val || val.length < 10 || val.length > 600) return;
+      const rowTxt = getFieldLabelText(el);
+
+      if ((id.includes("en") && (id.includes("title") || id.includes("thesis") || id.includes("subject"))) ||
+          rowTxt.includes("باللغة الإنجليزية") || rowTxt.includes("باللغة الانجليزية") || rowTxt.includes("English")) {
+        if (/^[A-Za-z0-9\s\-_,:;.'"()\/&]+$/.test(val) && val.split(/\s+/).length >= 3 && !enThesis) {
+          enThesis = val.replace(/^["“«]+|["”»]+$/g, "").replace(/\s+/g, " ").trim();
+        }
+      }
+
+      if ((id.includes("ar") && (id.includes("title") || id.includes("thesis") || id.includes("subject"))) ||
+          rowTxt.includes("موضوع البحث") || rowTxt.includes("موضوع الرسالة") || rowTxt.includes("عنوان الرسالة")) {
+        if (/[\u0600-\u06FF]{5,}/.test(val) && !val.includes("موضوع البحث") && !val.includes("لجنة الحكم") && !arThesis) {
+          arThesis = val.replace(/^["“«]+|["”»]+$/g, "").replace(/\s+/g, " ").trim();
+        }
+      }
+    });
+
+    const rawText = (doc.body.innerText || doc.body.textContent || "");
+    if (!arThesis) {
+      const arBlock = rawText.match(/(?:موضوع البحث|موضوع الرسالة|عنوان الرسالة)(?:\s*باللغة العربية)?\s*[:\-]*([\s\S]{10,500}?)(?=(?:موضوع البحث باللغة|عنوان البحث باللغة|Thesis Title|أعضاء لجنة|تشكيل لجنة|لجنة الحكم|المشرفون|تاريخ|موافقة|$))/i);
+      if (arBlock && arBlock[1]) {
+        let candidate = arBlock[1].replace(/["“”«»]/g, "").replace(/\s+/g, " ").trim();
+        candidate = candidate.replace(/[A-Za-z\s]{15,}.*$/, "").trim();
+        if (candidate.length >= 10 && /[\u0600-\u06FF]/.test(candidate)) arThesis = candidate;
+      }
+    }
+
+    if (!enThesis) {
+      const enBlock = rawText.match(/(?:موضوع البحث باللغة الإنجليزية|موضوع الرسالة باللغة الإنجليزية|عنوان البحث باللغة الإنجليزية|Thesis Title|Research Title)(?:\s*in English)?\s*[:\-]*\s*["“«]?([A-Za-z0-9\s\-_,:;.'()\/&\n\r]{10,500}?)["”»]?(?=(?:\n\s*[\u0600-\u06FF]|أعضاء لجنة|تشكيل لجنة|لجنة الحكم|المشرفون|تاريخ|موافقة|Committee|$))/i);
+      if (enBlock && enBlock[1]) {
+        enThesis = enBlock[1].replace(/["“”«»]/g, "").replace(/\s+/g, " ").trim();
+      }
+    }
+
+    const facMatch = rawText.match(/موافقة مجلس الكلية[^\d]*(\d{4}[\-\/\.]\d{1,2}[\-\/\.]\d{1,2}|\d{1,2}[\-\/\.]\d{1,2}[\-\/\.]\d{4})/);
+    if (facMatch) facDate = NLP.parseDate(facMatch[0]);
+
+    const univMatch = rawText.match(/(?:موافقة رئيس الجامعة|مجلس الجامعة)[^\d]*(\d{4}[\-\/\.]\d{1,2}[\-\/\.]\d{1,2}|\d{1,2}[\-\/\.]\d{1,2}[\-\/\.]\d{4})/);
+    if (univMatch) univDate = NLP.parseDate(univMatch[0]);
+
+    if (arThesis || enThesis || facDate || univDate) {
+      patch.thesis = {};
+      if (arThesis) patch.thesis.arThesis = arThesis;
+      if (enThesis) patch.thesis.enThesis = enThesis;
+      if (facDate) patch.thesis.facultyApprovalDate = facDate;
+      if (univDate) patch.thesis.universityApprovalDate = univDate;
+      hasNewData = true;
+    }
+
+    return hasNewData ? patch : null;
+  }
+
+  function executeFastExtraction() {
+    let patches = [];
+    const currentPatch = extractDocumentData(document);
+    if (currentPatch) patches.push(currentPatch);
+
+    if (window === window.top) {
+      const iframes = Array.from(document.querySelectorAll("iframe"));
+      iframes.forEach(f => {
+        try {
+          const frameDoc = f.contentDocument || f.contentWindow?.document;
+          if (frameDoc) {
+            const p = extractDocumentData(frameDoc);
+            if (p) patches.push(p);
+          }
+        } catch (e) {}
+      });
+    }
+
+    if (patches.length === 0) return;
+
+    chrome.storage.local.get(["cuStudentRecord"], (res) => {
+      let existing = res.cuStudentRecord || {};
+
+      patches.forEach(patch => {
+        const isSameNid = (patch.personal?.nationalId && existing.personal?.nationalId && patch.personal.nationalId === existing.personal.nationalId);
+        const isDifferentNid = (patch.personal?.nationalId && existing.personal?.nationalId && !isSameNid);
+        const nNew = NLP.normalize(patch.studentName).replace(/\s+/g, "");
+        const nOld = NLP.normalize(existing.studentName).replace(/\s+/g, "");
+        const isDifferentName = (!isSameNid && nNew && nOld && nNew !== nOld);
+        if (isDifferentNid || isDifferentName) existing = {};
+
+        if (patch.studentName) existing.studentName = patch.studentName;
+        if (patch.studentNameEn) existing.studentNameEn = patch.studentNameEn;
+        if (patch.department) existing.department = patch.department;
+        if (patch.detectedLatestStage) existing.detectedLatestStage = patch.detectedLatestStage;
+
+        if (patch.personal) {
+          existing.personal = existing.personal || {};
+          Object.keys(patch.personal).forEach(k => {
+            if (patch.personal[k]) existing.personal[k] = patch.personal[k];
+          });
+        }
+
+        if (patch.thesis) {
+          existing.thesis = existing.thesis || {};
+          if (patch.thesis.arThesis) existing.thesis.arThesis = patch.thesis.arThesis;
+          if (patch.thesis.enThesis) existing.thesis.enThesis = patch.thesis.enThesis;
+          if (patch.thesis.facultyApprovalDate) existing.thesis.facultyApprovalDate = patch.thesis.facultyApprovalDate;
+          if (patch.thesis.universityApprovalDate) existing.thesis.universityApprovalDate = patch.thesis.universityApprovalDate;
+        }
+
+        if (patch.hasTranscript) {
+          existing.masterCourses = patch.masterCourses || [];
+          existing.phdCourses = patch.phdCourses || [];
+          if (existing.masterCourses.length === 0) delete existing.masterGpa;
+          if (existing.phdCourses.length === 0) delete existing.phdGpa;
+        } else {
+          if (patch.masterCourses && patch.masterCourses.length > 0) existing.masterCourses = patch.masterCourses;
+          if (patch.phdCourses && patch.phdCourses.length > 0) existing.phdCourses = patch.phdCourses;
+        }
+
+        if (patch.masterGpa && patch.masterGpa !== "-") existing.masterGpa = patch.masterGpa;
+        if (patch.phdGpa && patch.phdGpa !== "-") existing.phdGpa = patch.phdGpa;
+
+        if (patch.masterRegDate) existing.masterRegDate = patch.masterRegDate;
+        if (patch.phdRegDate) existing.phdRegDate = patch.phdRegDate;
+      });
+
+      chrome.storage.local.set({ cuStudentRecord: existing });
+    });
+  }
+
+  let debounceTimer = null;
+  function scheduleExtraction() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(executeFastExtraction, window === window.top ? 150 : 220);
+  }
+
+  chrome.runtime.onMessage?.addListener((request, sender, sendResponse) => {
+    if (request.action === "reScanPage") {
+      executeFastExtraction();
+      sendResponse({ status: "success" });
+    }
+  });
+
+  if (window === window.top) {
+    executeFastExtraction();
+  } else {
+    setTimeout(executeFastExtraction, 60);
+  }
+  const obs = new MutationObserver(scheduleExtraction);
+  obs.observe(document.body, { childList: true, subtree: true });
+})();

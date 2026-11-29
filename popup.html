@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <title>نظام الشهادات والتصنيف الأكاديمي الذكي</title>
+  <style>
+    :root {
+      --primary: #1a4a2a;
+      --primary-hover: #133820;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --warning: #b45309;
+      --warning-bg: #fef3c7;
+      --danger: #b91c1c;
+      --danger-bg: #fee2e2;
+      --success-bg: #dcfce7;
+      --success-text: #166534;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+    }
+    body {
+      width: 515px;
+      margin: 0;
+      padding: 12px;
+      font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      user-select: none;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 8px;
+      border-bottom: 2px solid var(--border);
+      margin-bottom: 8px;
+    }
+    .brand { font-size: 13.5px; font-weight: bold; color: var(--primary); display: flex; align-items: center; gap: 5px; }
+    .status { font-size: 10.5px; padding: 2px 8px; border-radius: 12px; font-weight: bold; }
+    .status.ok { background: var(--success-bg); color: var(--success-text); }
+    .status.sync { background: #e0f2fe; color: #0369a1; }
+
+    .reasoning-box {
+      background: #ffffff;
+      border: 1px solid #94a3b8;
+      border-left: 4px solid var(--accent);
+      border-radius: 6px;
+      padding: 7px 10px;
+      margin-bottom: 8px;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+    .reasoning-header {
+      display: flex;
+      justify-content: space-between;
+      font-weight: bold;
+      color: var(--primary);
+      margin-bottom: 4px;
+      border-bottom: 1px dashed var(--border);
+      padding-bottom: 2px;
+    }
+    .reasoning-item { display: flex; align-items: center; gap: 5px; margin-bottom: 2px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .student-grid { display: flex; gap: 12px; align-items: center; }
+    .avatar-box {
+      width: 68px; height: 84px;
+      border: 1px dashed var(--border);
+      border-radius: 6px;
+      background: #f1f5f9;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; overflow: hidden; flex-shrink: 0; position: relative;
+    }
+    .avatar-box img { width: 100%; height: 100%; object-fit: cover; }
+    .avatar-box:hover::after {
+      content: 'تغيير وتأطير';
+      position: absolute; background: rgba(0,0,0,0.7); color: #fff;
+      font-size: 8.5px; bottom: 0; width: 100%; text-align: center; padding: 2px 0;
+    }
+    .info-list { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+    .info-item { display: flex; flex-direction: column; }
+    .info-label { font-size: 10px; color: var(--muted); }
+    .info-val { font-size: 11.5px; font-weight: bold; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .badge-subdept {
+      display: inline-block;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 10.5px;
+      font-weight: bold;
+    }
+
+    .stage-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: #e2e8f0;
+      padding: 3px;
+      border-radius: 7px;
+      margin-bottom: 8px;
+    }
+    .stage-btn {
+      padding: 6px; border: none; background: transparent;
+      border-radius: 5px; font-size: 11.5px; font-weight: bold;
+      color: var(--muted); cursor: pointer; transition: all 0.2s;
+    }
+    .stage-btn.active {
+      background: #ffffff; color: var(--primary);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    .bylaw-box {
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 8px;
+      margin-bottom: 8px;
+    }
+    .bylaw-title { font-weight: bold; color: var(--primary); font-size: 11px; margin-bottom: 5px; display: block; }
+    .bylaw-inputs { display: flex; gap: 5px; align-items: center; }
+    select, input[type="text"] {
+      padding: 4px 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 11px; font-family: inherit;
+    }
+    .btn-add-course {
+      background: var(--accent); color: white; border: none; border-radius: 4px; padding: 5px 10px; cursor: pointer; font-weight: bold; font-size: 11px;
+    }
+    .btn-add-course:hover { background: var(--accent-hover); }
+
+    .courses-box {
+      max-height: 120px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin-bottom: 6px;
+      background: #fff;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 11px; text-align: right; }
+    th { background: #f1f5f9; padding: 5px; position: sticky; top: 0; border-bottom: 1px solid var(--border); color: #475569; }
+    td { padding: 4px 5px; border-bottom: 1px solid #f1f5f9; }
+    .btn-remove { color: #ef4444; cursor: pointer; border: none; background: none; font-weight: bold; font-size: 14px; }
+
+    .metrics-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      font-weight: bold; font-size: 11px; margin-bottom: 8px; padding: 4px 6px;
+      background: #f1f5f9; border-radius: 5px;
+    }
+    .audit-chip {
+      font-size: 9.5px; padding: 2px 6px; border-radius: 4px; margin-right: 4px;
+    }
+    .audit-chip.ok { background: var(--success-bg); color: var(--success-text); }
+    .audit-chip.mismatch { background: var(--danger-bg); color: var(--danger); }
+
+    .lang-selector {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #e2e8f0;
+      padding: 4px 8px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+    }
+    .lang-title { font-weight: bold; color: var(--text); }
+    .lang-options { display: flex; gap: 4px; }
+    .btn-lang {
+      border: 1px solid var(--border);
+      background: #fff;
+      padding: 3px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: bold;
+    }
+    .btn-lang.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .print-grid { display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px; }
+    .btn-print {
+      width: 100%; text-align: right; background: #ffffff; border: 1px solid var(--border);
+      padding: 7px 10px; border-radius: 5px; font-size: 11px; font-weight: 600; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; transition: all 0.15s;
+    }
+    .btn-print:hover { background: #f8fafc; border-color: var(--primary); color: var(--primary); }
+    .btn-print .badge-lang { font-size: 9.5px; padding: 2px 6px; border-radius: 4px; background: #e0f2fe; color: #0369a1; }
+
+    .footer {
+      display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; border-top: 1px solid var(--border); padding-top: 5px;
+    }
+    .btn-link { background: none; border: none; cursor: pointer; text-decoration: underline; font-size: 11px; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div class="brand">🏛️ نظام الشهادات والتصنيف الأكاديمي الذكي</div>
+    <div id="badgeStatus" class="status ok">محركات الذكاء مفعلة ✓</div>
+  </div>
+
+  <div id="reasoningBox" class="reasoning-box">
+    <div class="reasoning-header">
+      <span>🧠 تقرير الاستدلال والتصنيف الآلي:</span>
+      <span id="honorsBadge" style="color: #b45309;">-</span>
+    </div>
+    <div id="reasoningItems">جاري تشغيل محركات الاستدلال...</div>
+  </div>
+
+  <div class="card">
+    <div class="student-grid">
+      <div class="avatar-box" id="avatarBox" title="انقر لاختيار وتأطير صورة الخريج">
+        <span style="font-size: 9px; color: #94a3b8;">صورة</span>
+      </div>
+      <input type="file" id="photoInput" accept="image/*" style="display: none;">
+      
+      <div class="info-list">
+        <div class="info-item" style="grid-column: span 2;">
+          <span class="info-label">اسم الطالب واللقب (عربي / English):</span>
+          <span class="info-val" id="dispName">-</span>
+        </div>
+        <div class="info-item">
+          <span class="info-label">القسم المعتمد:</span>
+          <span class="info-val" id="dispDept">-</span>
+        </div>
+        <div class="info-item">
+          <span class="info-label">القسم بالإنجليزية:</span>
+          <span class="info-val" id="dispSubDept"><span class="badge-subdept">-</span></span>
+        </div>
+        <div class="info-item">
+          <span class="info-label">الرقم القومي:</span>
+          <span class="info-val" id="dispNid">-</span>
+        </div>
+        <div class="info-item">
+          <span class="info-label">دولة / محافظة الميلاد:</span>
+          <span class="info-val" id="dispGov">-</span>
+        </div>
+        <div class="info-item" style="grid-column: span 2;">
+          <span class="info-label">موضوع الرسالة:</span>
+          <span class="info-val" id="dispThesis">-</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage-tabs">
+    <button id="btnTabMaster" class="stage-btn active">درجة الماجستير (<span id="countMaster">0</span> مقررات)</button>
+    <button id="btnTabPhD" class="stage-btn">درجة الدكتوراه (<span id="countPhD">0</span> مقررات)</button>
+  </div>
+
+  <div class="bylaw-box">
+    <span class="bylaw-title">📚 اختر القسم لتصفية مقرراته والبحث الدلالي:</span>
+    <div class="bylaw-inputs">
+      <select id="selBylaw" style="width: 38%;"></select>
+      <input type="text" id="inputSearchCourse" list="dlCourses" placeholder="ابحث بكود أو اسم المقرر..." style="width: 40%;">
+      <datalist id="dlCourses"></datalist>
+      <select id="selGrade" style="width: 12%;">
+        <option value="A+">A+</option>
+        <option value="A" selected>A</option>
+        <option value="A-">A-</option>
+        <option value="B+">B+</option>
+        <option value="B">B</option>
+        <option value="B-">B-</option>
+        <option value="C+">C+</option>
+      </select>
+      <button id="btnAddCourse" class="btn-add-course" title="إدراج مقرر">+</button>
+    </div>
+  </div>
+
+  <div class="courses-box">
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 18%;">كود</th>
+          <th style="width: 52%;">المقرر الدراسي</th>
+          <th style="width: 10%;">ساعات</th>
+          <th style="width: 10%;">التقدير</th>
+          <th style="width: 10%;">حذف</th>
+        </tr>
+      </thead>
+      <tbody id="coursesTableBody">
+        <tr><td colspan="5" style="text-align: center; color: #94a3b8; padding: 12px;">جاري عرض المقررات...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="metrics-bar">
+    <div>
+      <span>المعدل: <b id="dispGpa" style="color: var(--primary);">-</b></span>
+      <span id="gpaAuditChip" class="audit-chip ok">مفحوص</span>
+    </div>
+    <span>تاريخ القيد: <b id="dispRegDate" style="color: #475569;">-</b></span>
+  </div>
+
+  <div class="lang-selector">
+    <span class="lang-title">🌐 لغة الشهادة والبيان:</span>
+    <div class="lang-options">
+      <button id="btnLangAr" class="btn-lang active" type="button">العربية (Arabic)</button>
+      <button id="btnLangEn" class="btn-lang" type="button">الإنجليزية (English)</button>
+    </div>
+  </div>
+
+  <div class="print-grid">
+    <button id="btnPrintCert" class="btn-print">
+      <span>📜 <span id="lblBtn1">1. شهادة منح الدرجة (الماجستير / الدكتوراه)</span></span>
+      <span class="badge-lang" id="badgeLangCert">عربي</span>
+    </button>
+    <button id="btnPrintTranscript" class="btn-print">
+      <span>📄 <span id="lblBtn2">2. بيان مقررات دراسية (Official Transcript)</span></span>
+      <span class="badge-lang" id="badgeLangTrans">عربي</span>
+    </button>
+    <button id="btnPrintFull" class="btn-print">
+      <span>🎓 <span id="lblBtn3">3. بيان شامل (مقررات + موضوع الرسالة والقسم)</span></span>
+      <span class="badge-lang" id="badgeLangFull">عربي</span>
+    </button>
+  </div>
+
+  <div class="footer">
+    <button id="btnReSync" class="btn-link" style="color: #2563eb; font-weight: bold;">⚡ الفحص التلقائي السريع لجميع النوافذ</button>
+    <button id="btnClear" class="btn-link" style="color: #ef4444;">🗑️ مسح السجل المخزن</button>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
