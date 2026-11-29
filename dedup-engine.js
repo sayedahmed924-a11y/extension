@@ -1,7 +1,6 @@
 (function(root){
 "use strict";
-const norm=v=>String(v==null?"":v).toLowerCase().replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/\\s+/g," ").trim();
-function fingerprint(row){return [row.code,row.subject,row.hours,row.grade,row.semester,row.stage,row.attemptDate].map(norm).join("¦");}
-function deduplicate(rows){const seen=new Map(),out=[],duplicates=[];for(const row of rows||[]){const key=fingerprint(row);if(seen.has(key)){duplicates.push({key,keptIndex:seen.get(key),duplicate:row});continue;}seen.set(key,out.length);out.push({...row});}return {rows:out,duplicates,removed:duplicates.length};}
-root.CUDedupEngine=Object.freeze({fingerprint,deduplicate,version:"1.0.0"});
+function identity(row){if(row&&row.sourceRowId!=null)return "row:"+String(row.sourceRowId);if(row&&row.sourceSnapshotId!=null&&row.rowIndex!=null)return "snapshot:"+String(row.sourceSnapshotId)+":row:"+String(row.rowIndex);return "";}
+function deduplicate(rows){const seen=new Map(),out=[],duplicates=[];for(const row of rows||[]){const key=identity(row);if(key&&seen.has(key)){duplicates.push({key,keptIndex:seen.get(key),duplicate:row});continue;}if(key)seen.set(key,out.length);out.push({...row});}return {rows:out,duplicates,removed:duplicates.length,policy:"Only rows with explicit stable source identity are deduplicated; ambiguous identical attempts are preserved."};}
+root.CUDedupEngine=Object.freeze({identity,deduplicate,version:"1.1.0"});
 })(typeof window!=="undefined"?window:globalThis);
