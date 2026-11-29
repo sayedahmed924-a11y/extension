@@ -1,0 +1,5 @@
+(function(root){
+"use strict";
+function audit(snapshot,layout,analysis){const counts=snapshot&&snapshot.counts||{};const rows=(layout&&layout.tables||[]).flatMap(t=>t.dataRows||[]);const incomplete=rows.filter(r=>!r.values.code||!r.values.subject||!r.values.grade);const unclassified=analysis&&analysis.summary?analysis.summary.unclassifiedRows:0;const expectedCells=counts.cells||0, capturedCells=(snapshot&&snapshot.tables||[]).reduce((n,t)=>n+(t.rows||[]).reduce((m,r)=>m+(r.cells||[]).length,0),0);const warnings=[];if(expectedCells!==capturedCells)warnings.push("CELL_COUNT_MISMATCH");if(incomplete.length)warnings.push("INCOMPLETE_COURSE_ROWS");if(unclassified)warnings.push("UNCLASSIFIED_ROWS");return {status:warnings.length?"review":"checked",source:{tables:counts.tables||0,rows:counts.rows||0,cells:expectedCells},verified:{cells:capturedCells,courseRows:rows.length},incompleteCourseRows:incomplete.map(r=>r.rowIndex),unclassifiedRows:unclassified,warnings};}
+root.CUCompletenessEngine=Object.freeze({audit,version:"1.0.0"});
+})(typeof window!=="undefined"?window:globalThis);
