@@ -4,8 +4,8 @@ const norm=s=>String(s||"").toLowerCase().replace(/[أإآ]/g,"ا").replace(/ة/
 function mergeCourses(oldRows,newRows){
  const out=Array.isArray(oldRows)?oldRows.map(x=>({...x})):[], incoming=Array.isArray(newRows)?newRows:[];
  for(const row of incoming){
-  const key=norm(row.code)+"|"+norm(row.subject)+"|"+(row.semester||"");
-  const idx=out.findIndex(x=>norm(x.code)+"|"+norm(x.subject)+"|"+(x.semester||"")===key);
+  const key=norm(row.code)+"|"+norm(row.subject)+"|"+(row.semester||"")+"|"+norm(row.grade)+"|"+String(row.rowIndex??"");
+  const idx=out.findIndex(x=>norm(x.code)+"|"+norm(x.subject)+"|"+(x.semester||"")+"|"+norm(x.grade)+"|"+String(x.rowIndex??"")===key);
   if(idx<0)out.push({...row});
   else {
    const prior=out[idx];
