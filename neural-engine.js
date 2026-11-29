@@ -138,7 +138,7 @@
     /باللغه العربيه|arabic.{0,12}title/i,
     /كود المقرر|course code|course id/i,
     /اسم المقرر|اسم الماده|course subject|course title/i,
-    /[\\u0600-\\u06FF]{2,}\\s*\\d{3}|[A-Z]{2,}\\s*\\d{3}/i
+    /[\u0600-\u06FF]{2,}\s*\d{3}|[A-Z]{2,}\s*\d{3}/i
   ];
   const ACADEMIC_TEMPLATES = [
     ["masterHeader",["ماجستير - هندسة مدنية - كلية الهندسة","Master of Science registration","بيانات قيد الماجستير"]],
