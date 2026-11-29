@@ -28,6 +28,12 @@
     }
   };
 
+  const classifyAcademic = (text, context) => {
+    const ensemble = window.CUEnsembleEngine?.classify(text, context);
+    if (ensemble && ensemble.type) return ensemble;
+    return window.CUFieldNeural?.classifyAcademicText(text) || { type: "", confidence: 0 };
+  };
+
   // قراءة النص بغض النظر عن حالة الإظهار CSS visibility:hidden
   const getText = (el) => (el ? (el.textContent || "").replace(/\s+/g, " ").trim() : "");
   const getRowText = (tr) => Array.from(tr.cells || tr.children || []).map(c => getText(c)).join(" ").trim();
@@ -243,7 +249,7 @@
         const r = rows[i];
         const textRow = getRowText(r);
         const normRow = NLP.normalize(textRow);
-        const academicHint = window.CUFieldNeural?.classifyAcademicText(textRow) || { type: "", confidence: 0 };
+        const academicHint = classifyAcademic(textRow);
 
         // اسم الطالب إن وجد في الهيدر
         if (textRow.includes("اسم الطالب:") && !p.arName) {
@@ -306,7 +312,7 @@
         if (textRow.includes("كود") && (textRow.includes("مقرر") || textRow.includes("المادة"))) {
           const ths = Array.from(r.querySelectorAll("td, th")).map(c => NLP.normalize(getText(c)));
           ths.forEach((colTitle, idx) => {
-            const columnHint = window.CUFieldNeural?.classifyAcademicText(getText(r.querySelectorAll("td, th")[idx]))?.type || "";
+            const columnHint = classifyAcademic(getText(r.querySelectorAll("td, th")[idx]), { tag: "th" }).type;
             if (colTitle.includes("كود") || columnHint === "columnCode") colMap.code = idx;
             else if (colTitle.includes("مقرر") || colTitle.includes("ماده") || columnHint === "columnSubject") colMap.subject = idx;
             else if (colTitle.includes("ساع") || columnHint === "columnHours") colMap.hours = idx;
@@ -384,7 +390,7 @@
       const val = (el.value !== undefined ? el.value : getText(el)).trim();
       if (!val || val.length < 10 || val.length > 600) return;
       const rowTxt = getFieldLabelText(el);
-      const thesisHint = window.CUFieldNeural?.classifyAcademicText(rowTxt + " " + id)?.type || "";
+      const thesisHint = classifyAcademic(rowTxt + " " + id).type;
 
       if ((id.includes("en") && (id.includes("title") || id.includes("thesis") || id.includes("subject"))) ||
           rowTxt.includes("باللغة الإنجليزية") || rowTxt.includes("باللغة الانجليزية") || rowTxt.includes("English") || thesisHint === "thesisEnglish") {
@@ -469,41 +475,8 @@
     }
     if (patches.length === 0 && snapshots.length === 0) return;
 
-    chrome.storage.local.get(["cuStudentRecord", "cuExtractionEvidence"], res => {
-      let existing = res.cuStudentRecord || {};
-      patches.forEach(patch => {
-        const sameNid = patch.personal?.nationalId && existing.personal?.nationalId &&
-          patch.personal.nationalId === existing.personal.nationalId;
-        const differentNid = patch.personal?.nationalId && existing.personal?.nationalId && !sameNid;
-        const newName = NLP.normalize(patch.studentName).replace(/\s+/g, "");
-        const oldName = NLP.normalize(existing.studentName).replace(/\s+/g, "");
-        const differentName = !sameNid && newName && oldName && newName !== oldName;
-        if (differentNid || differentName) existing = {};
-        if (window.CUReconcileEngine) {
-          existing = window.CUReconcileEngine.mergeRecord(existing, patch);
-        } else {
-          Object.keys(patch).forEach(key => {
-            if (["personal","thesis","extractionAudit","_ensembleCandidates","masterCourses","phdCourses"].includes(key)) return;
-            if (patch[key] != null && patch[key] !== "" && patch[key] !== "-") existing[key] = patch[key];
-          });
-          for (const group of ["personal","thesis"]) if (patch[group]) {
-            existing[group] = existing[group] || {};
-            Object.entries(patch[group]).forEach(([key,value]) => { if (value != null && value !== "") existing[group][key] = value; });
-          }
-          if (patch.masterCourses?.length) existing.masterCourses = [...(existing.masterCourses||[]), ...patch.masterCourses];
-          if (patch.phdCourses?.length) existing.phdCourses = [...(existing.phdCourses||[]), ...patch.phdCourses];
-        }
-      });
-
-      // Keep the latest full raw snapshot for each source URL, outside the printable record.
-      const evidence = res.cuExtractionEvidence || { schema: "cu.evidence-ledger.v1", sources: {} };
-      evidence.sources = evidence.sources || {};
-      snapshots.forEach(snapshot => {
-        const key = snapshot.url || ("document-" + Object.keys(evidence.sources).length);
-        evidence.sources[key] = snapshot;
-      });
-      evidence.updatedAt = new Date().toISOString();
-      chrome.storage.local.set({ cuStudentRecord: existing, cuExtractionEvidence: evidence });
+    chrome.runtime.sendMessage({ action: "CU_COMMIT_EXTRACTION", patches, snapshots }, response => {
+      if (chrome.runtime.lastError) return;
     });
   }
 
