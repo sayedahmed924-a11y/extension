@@ -27,7 +27,19 @@ function capture(doc){
  const bodyText=doc.body.textContent||doc.body.innerText||"";
  const view=doc.defaultView;
  let frameKey="top";
- try { if(view&&view!==view.top){const frame=view.frameElement;frameKey=(frame&&(frame.id||frame.name))||"child-frame";} } catch(e) { frameKey="cross-frame"; }
+ try {
+  if(view&&view!==view.top){
+   const parts=[];let current=view;
+   while(current&&current!==current.top){
+    const frame=current.frameElement;
+    if(!frame){parts.unshift("cross-frame");break;}
+    const siblings=Array.from(frame.ownerDocument.querySelectorAll("iframe,frame"));
+    parts.unshift((frame.id||frame.name||"frame")+"-"+siblings.indexOf(frame));
+    current=current.parent;
+   }
+   frameKey=parts.join("/");
+  }
+ } catch(e) { frameKey="cross-frame"; }
  return {schema:"cu.raw-capture.v1",capturedAt:new Date().toISOString(),url:doc.location&&doc.location.href||"",frameKey,title:doc.title||"",language:doc.documentElement&&doc.documentElement.lang||"",bodyText,controls,tables,blocks,counts:{characters:bodyText.length,controls:controls.length,tables:tables.length,rows:tables.reduce((n,t)=>n+t.rows.length,0),cells:tables.reduce((n,t)=>n+t.rows.reduce((m,r)=>m+r.cells.length,0),0)}};
 }
 root.CUCaptureEngine=Object.freeze({capture,version:"1.0.0"});
