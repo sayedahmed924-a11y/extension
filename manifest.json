@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "نظام استخراج وطباعة شهادات الدراسات العليا الذكي",
-  "version": "44.0",
-  "description": "منظومة استدلال وتصنيف ذكية لاستخراج وثائق الماجستير والدكتوراه وتصدير Word مطابق للأصل باللغتين العربية والإنجليزية",
+  "version": "45.0",
+  "description": "منظومة متعددة المحركات لاستخراج وتدقيق بيانات الشهادات الأكاديمية",
   "permissions": [
     "storage",
     "activeTab",
@@ -23,6 +23,14 @@
         "neural-engine.js",
         "ensemble-engine.js",
         "capture-engine.js",
+        "ocr-engine.js",
+        "pdf-engine.js",
+        "layout-engine.js",
+        "completeness-engine.js",
+        "dedup-engine.js",
+        "normalization-engine.js",
+        "frame-merge-engine.js",
+        "advanced-engines.js",
         "content.js"
       ],
       "run_at": "document_idle",
