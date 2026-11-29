@@ -24,8 +24,11 @@ function capture(doc){
  const blocks=Array.from(doc.querySelectorAll("h1,h2,h3,h4,p,li,dt,dd,label,[role='heading'],[class*='label'],[id*='label']"))
   .map((el,index)=>({index,tag:el.tagName.toLowerCase(),id:el.id||"",text:clean(el.textContent)}))
   .filter(x=>x.text);
- const bodyText=doc.body.innerText||doc.body.textContent||"";
- return {schema:"cu.raw-capture.v1",capturedAt:new Date().toISOString(),url:doc.location&&doc.location.href||"",title:doc.title||"",language:doc.documentElement&&doc.documentElement.lang||"",bodyText,controls,tables,blocks,counts:{characters:bodyText.length,controls:controls.length,tables:tables.length,rows:tables.reduce((n,t)=>n+t.rows.length,0),cells:tables.reduce((n,t)=>n+t.rows.reduce((m,r)=>m+r.cells.length,0),0)}};
+ const bodyText=doc.body.textContent||doc.body.innerText||"";
+ const view=doc.defaultView;
+ let frameKey="top";
+ try { if(view&&view!==view.top){const frame=view.frameElement;frameKey=(frame&&(frame.id||frame.name))||"child-frame";} } catch(e) { frameKey="cross-frame"; }
+ return {schema:"cu.raw-capture.v1",capturedAt:new Date().toISOString(),url:doc.location&&doc.location.href||"",frameKey,title:doc.title||"",language:doc.documentElement&&doc.documentElement.lang||"",bodyText,controls,tables,blocks,counts:{characters:bodyText.length,controls:controls.length,tables:tables.length,rows:tables.reduce((n,t)=>n+t.rows.length,0),cells:tables.reduce((n,t)=>n+t.rows.reduce((m,r)=>m+r.cells.length,0),0)}};
 }
 root.CUCaptureEngine=Object.freeze({capture,version:"1.0.0"});
 })(typeof window!=="undefined"?window:globalThis);
