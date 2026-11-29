@@ -53,8 +53,9 @@ async function commitExtraction(request) {
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (!request || request.action !== "CU_COMMIT_EXTRACTION") return false;
-  commitQueue = commitQueue.then(() => commitExtraction(request));
-  commitQueue.then(sendResponse).catch(error => {
+  const job = commitQueue.catch(() => {}).then(() => commitExtraction(request));
+  commitQueue = job.catch(() => {});
+  job.then(sendResponse, error => {
     sendResponse({ status: "error", message: String(error && error.message || error) });
   });
   return true;
