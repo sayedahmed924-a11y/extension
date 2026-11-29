@@ -141,6 +141,20 @@
       if (nm) p.nationalId = nm[0];
     }
 
+    // Multi-engine ensemble: keep deterministic extraction primary and record independent evidence.
+    if (window.CUEnsembleEngine && window.CUCaptureEngine) {
+      try {
+        const snapshot = window.CUCaptureEngine.capture(doc);
+        const analysis = window.CUEnsembleEngine.analyze(snapshot);
+        if (analysis) patch.extractionAudit = {
+          sourceUrl: snapshot.url, capturedAt: snapshot.capturedAt, counts: snapshot.counts,
+          classifiedRows: analysis.summary.classifiedRows,
+          unclassifiedRows: analysis.summary.unclassifiedRows,
+          candidateTypes: analysis.summary.candidateTypes
+        };
+      } catch (engineError) {}
+    }
+
     const dayEl = doc.querySelector('input[id*="BirthDay"], select[id*="BirthDay"]');
     const monthEl = doc.querySelector('select[id*="BirthMonth"], input[id*="BirthMonth"]');
     const yearEl = doc.querySelector('input[id*="BirthYear"], select[id*="BirthYear"]');
@@ -330,13 +344,8 @@
             const courseObj = { code, subject, hours, grade, rowIndex, ...(currentSemester ? { semester: currentSemester } : {}) };
             const targetArr = curStage === "master" ? masterCourses : phdCourses;
             const nCode = normCourseCode(code);
-            const existingIdx = targetArr.findIndex(c => normCourseCode(c.code) === nCode);
-
-            if (existingIdx === -1) {
-              targetArr.push(courseObj);
-            } else if (failingGrades.has(targetArr[existingIdx].grade.toUpperCase()) && !failingGrades.has(grade.toUpperCase())) {
-              targetArr[existingIdx] = { ...courseObj, rowIndex: targetArr[existingIdx].rowIndex };
-            }
+            // Preserve every source occurrence, including repeated attempts and same-code rows.
+            targetArr.push(courseObj);
           }
         }
       }
@@ -440,73 +449,61 @@
 
   function executeFastExtraction() {
     let patches = [];
-    const currentPatch = extractDocumentData(document);
-    if (currentPatch) patches.push(currentPatch);
+    let snapshots = [];
+    const collect = doc => {
+      if (window.CUCaptureEngine) {
+        try { const raw = window.CUCaptureEngine.capture(doc); if (raw) snapshots.push(raw); } catch (e) {}
+      }
+      const patch = extractDocumentData(doc);
+      if (patch) patches.push(patch);
+    };
+    collect(document);
 
     if (window === window.top) {
-      const iframes = Array.from(document.querySelectorAll("iframe"));
-      iframes.forEach(f => {
+      Array.from(document.querySelectorAll("iframe")).forEach(frame => {
         try {
-          const frameDoc = f.contentDocument || f.contentWindow?.document;
-          if (frameDoc) {
-            const p = extractDocumentData(frameDoc);
-            if (p) patches.push(p);
-          }
-        } catch (e) {}
+          const frameDoc = frame.contentDocument || frame.contentWindow?.document;
+          if (frameDoc) collect(frameDoc);
+        } catch (e) { /* Cross-origin frames run their own content script. */ }
       });
     }
+    if (patches.length === 0 && snapshots.length === 0) return;
 
-    if (patches.length === 0) return;
-
-    chrome.storage.local.get(["cuStudentRecord"], (res) => {
+    chrome.storage.local.get(["cuStudentRecord", "cuExtractionEvidence"], res => {
       let existing = res.cuStudentRecord || {};
-
       patches.forEach(patch => {
-        const isSameNid = (patch.personal?.nationalId && existing.personal?.nationalId && patch.personal.nationalId === existing.personal.nationalId);
-        const isDifferentNid = (patch.personal?.nationalId && existing.personal?.nationalId && !isSameNid);
-        const nNew = NLP.normalize(patch.studentName).replace(/\s+/g, "");
-        const nOld = NLP.normalize(existing.studentName).replace(/\s+/g, "");
-        const isDifferentName = (!isSameNid && nNew && nOld && nNew !== nOld);
-        if (isDifferentNid || isDifferentName) existing = {};
-
-        if (patch.studentName) existing.studentName = patch.studentName;
-        if (patch.studentNameEn) existing.studentNameEn = patch.studentNameEn;
-        if (patch.department) existing.department = patch.department;
-        if (patch.detectedLatestStage) existing.detectedLatestStage = patch.detectedLatestStage;
-
-        if (patch.personal) {
-          existing.personal = existing.personal || {};
-          Object.keys(patch.personal).forEach(k => {
-            if (patch.personal[k]) existing.personal[k] = patch.personal[k];
-          });
-        }
-
-        if (patch.thesis) {
-          existing.thesis = existing.thesis || {};
-          if (patch.thesis.arThesis) existing.thesis.arThesis = patch.thesis.arThesis;
-          if (patch.thesis.enThesis) existing.thesis.enThesis = patch.thesis.enThesis;
-          if (patch.thesis.facultyApprovalDate) existing.thesis.facultyApprovalDate = patch.thesis.facultyApprovalDate;
-          if (patch.thesis.universityApprovalDate) existing.thesis.universityApprovalDate = patch.thesis.universityApprovalDate;
-        }
-
-        if (patch.hasTranscript) {
-          existing.masterCourses = patch.masterCourses || [];
-          existing.phdCourses = patch.phdCourses || [];
-          if (existing.masterCourses.length === 0) delete existing.masterGpa;
-          if (existing.phdCourses.length === 0) delete existing.phdGpa;
+        const sameNid = patch.personal?.nationalId && existing.personal?.nationalId &&
+          patch.personal.nationalId === existing.personal.nationalId;
+        const differentNid = patch.personal?.nationalId && existing.personal?.nationalId && !sameNid;
+        const newName = NLP.normalize(patch.studentName).replace(/\s+/g, "");
+        const oldName = NLP.normalize(existing.studentName).replace(/\s+/g, "");
+        const differentName = !sameNid && newName && oldName && newName !== oldName;
+        if (differentNid || differentName) existing = {};
+        if (window.CUReconcileEngine) {
+          existing = window.CUReconcileEngine.mergeRecord(existing, patch);
         } else {
-          if (patch.masterCourses && patch.masterCourses.length > 0) existing.masterCourses = patch.masterCourses;
-          if (patch.phdCourses && patch.phdCourses.length > 0) existing.phdCourses = patch.phdCourses;
+          Object.keys(patch).forEach(key => {
+            if (["personal","thesis","extractionAudit","_ensembleCandidates","masterCourses","phdCourses"].includes(key)) return;
+            if (patch[key] != null && patch[key] !== "" && patch[key] !== "-") existing[key] = patch[key];
+          });
+          for (const group of ["personal","thesis"]) if (patch[group]) {
+            existing[group] = existing[group] || {};
+            Object.entries(patch[group]).forEach(([key,value]) => { if (value != null && value !== "") existing[group][key] = value; });
+          }
+          if (patch.masterCourses?.length) existing.masterCourses = [...(existing.masterCourses||[]), ...patch.masterCourses];
+          if (patch.phdCourses?.length) existing.phdCourses = [...(existing.phdCourses||[]), ...patch.phdCourses];
         }
-
-        if (patch.masterGpa && patch.masterGpa !== "-") existing.masterGpa = patch.masterGpa;
-        if (patch.phdGpa && patch.phdGpa !== "-") existing.phdGpa = patch.phdGpa;
-
-        if (patch.masterRegDate) existing.masterRegDate = patch.masterRegDate;
-        if (patch.phdRegDate) existing.phdRegDate = patch.phdRegDate;
       });
 
-      chrome.storage.local.set({ cuStudentRecord: existing });
+      // Keep the latest full raw snapshot for each source URL, outside the printable record.
+      const evidence = res.cuExtractionEvidence || { schema: "cu.evidence-ledger.v1", sources: {} };
+      evidence.sources = evidence.sources || {};
+      snapshots.forEach(snapshot => {
+        const key = snapshot.url || ("document-" + Object.keys(evidence.sources).length);
+        evidence.sources[key] = snapshot;
+      });
+      evidence.updatedAt = new Date().toISOString();
+      chrome.storage.local.set({ cuStudentRecord: existing, cuExtractionEvidence: evidence });
     });
   }
 
