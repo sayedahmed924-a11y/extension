@@ -230,7 +230,6 @@
         const textRow = getRowText(r);
         const normRow = NLP.normalize(textRow);
         const academicHint = window.CUFieldNeural?.classifyAcademicText(textRow) || { type: "", confidence: 0 };
-        const academicHint = window.CUFieldNeural?.classifyAcademicText(textRow) || { type: "", confidence: 0 };
 
         // اسم الطالب إن وجد في الهيدر
         if (textRow.includes("اسم الطالب:") && !p.arName) {
