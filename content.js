@@ -35,6 +35,10 @@
 
   // قراءة النص بغض النظر عن حالة الإظهار CSS visibility:hidden
   const getText = (el) => (el ? (el.textContent || "").replace(/\s+/g, " ").trim() : "");
+  const toWesternDigits = (value) => String(value || "").replace(/[٠-٩۰-۹]/g, digit => {
+    const code = digit.charCodeAt(0);
+    return String(code >= 0x06F0 ? code - 0x06F0 : code - 0x0660);
+  });
   const getRowText = (tr) => Array.from(tr.cells || tr.children || []).map(c => getText(c)).join(" ").trim();
 
   function getFieldLabelText(el) {
@@ -76,7 +80,7 @@
       const id = (el.id || "").toLowerCase();
       const nameAttr = (el.name || "").toLowerCase();
       const labelTxt = getFieldLabelText(el);
-      const val = el.value?.trim() || "";
+      const val = toWesternDigits(el.value?.trim() || "");
 
       if (val && !p.arName) {
         if (id.includes("arname") || nameAttr.includes("arname") ||
@@ -115,7 +119,7 @@
       }
     }
     if (!p.nationalId) {
-      const nm = pageText.match(/[23]\d{13}/);
+      const nm = toWesternDigits(pageText).match(/[23]\d{13}/);
       if (nm) p.nationalId = nm[0];
     }
 
