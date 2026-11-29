@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "نظام استخراج وطباعة شهادات الدراسات العليا الذكي",
-  "version": "42.0",
+  "version": "43.1",
   "description": "منظومة استدلال وتصنيف ذكية لاستخراج وثائق الماجستير والدكتوراه وتصدير Word مطابق للأصل باللغتين العربية والإنجليزية",
   "permissions": [
     "storage",
@@ -19,7 +19,7 @@
         "*://*.cu.edu.eg/*",
         "*://gchreg.eng.cu.edu.eg/*"
       ],
-      "js": ["content.js"],
+      "js": ["neural-engine.js", "content.js"],
       "run_at": "document_idle",
       "all_frames": true
     }
