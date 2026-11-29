@@ -30,3 +30,18 @@
 - اختبار اصطناعي بأربعة حقول واضحة (عربي، إنجليزي، رقم قومي، دولة ميلاد)؛ صنف النموذج الحقول الأربعة بثقة تجاوزت 95% في هذه العينة.
 
 لم يتم بعد إجراء اختبار ميداني على حسابات أو سجلات الجامعة الحقيقية؛ لذلك لا تمثل نتيجة العينة الاصطناعية ضماناً لنسبة الدقة الواقعية.
+
+
+## Academic transcript intelligence (v0.2.0)
+The classifier now also recognizes:
+- Master's and PhD transcript headers.
+- First and second semester headings.
+- GPA labels and registration-date rows.
+- Course-table columns (code, subject, hours, grade) and course rows.
+- Arabic and English thesis-title labels.
+- Faculty and university approval lines.
+
+The transcript extractor uses these predictions only as high-confidence hints. It preserves the existing rule-based extraction, uses neural column recovery only when a recognized course row has missing/shifted values, and annotates course records with a detected semester where available. Arabic-Indic and Persian digits are normalized before date/GPA parsing.
+
+## Regression tests
+Run `node tests/neural-engine.test.js` from the repository root. The test covers 16 academic label classes and the four personal-data field classes. These are synthetic fixtures; real-world accuracy still requires validation against representative university transcript pages.
