@@ -191,9 +191,13 @@
       transcriptTables = Array.from(doc.querySelectorAll("table")).filter(tbl => {
         if (tbl.querySelector("table")) return false;
         const txt = getText(tbl);
-        return txt.includes("كود") &&
-          (txt.includes("المادة") || txt.includes("مقرر")) &&
-          (txt.includes("التقدير") || txt.includes("درجة"));
+        if (txt.includes("كود") &&
+            (txt.includes("المادة") || txt.includes("مقرر")) &&
+            (txt.includes("التقدير") || txt.includes("درجة"))) return true;
+        // Accept alternate university table labels when the ensemble sees course-like rows.
+        return Array.from(tbl.querySelectorAll("tr")).some(row =>
+          classifyAcademic(getRowText(row)).type === "courseRow"
+        );
       });
     }
 
@@ -309,7 +313,7 @@
         }
 
         // رؤوس الأعمدة
-        if (textRow.includes("كود") && (textRow.includes("مقرر") || textRow.includes("المادة"))) {
+        if ((textRow.includes("كود") && (textRow.includes("مقرر") || textRow.includes("المادة"))) || Array.from(r.querySelectorAll("td, th")).some(cell => ["columnCode","columnSubject","columnHours","columnGrade"].includes(classifyAcademic(getText(cell), { tag: "th" }).type))) {
           const ths = Array.from(r.querySelectorAll("td, th")).map(c => NLP.normalize(getText(c)));
           ths.forEach((colTitle, idx) => {
             const columnHint = classifyAcademic(getText(r.querySelectorAll("td, th")[idx]), { tag: "th" }).type;
@@ -323,7 +327,7 @@
 
         // صفوف المواد
         const cells = r.querySelectorAll("td");
-        if (cells.length >= 4) {
+        if (cells.length >= 3) {
           let code = getText(cells[colMap.code]);
           let subject = getText(cells[colMap.subject]);
           let hours = getText(cells[colMap.hours]) || "3.0";
