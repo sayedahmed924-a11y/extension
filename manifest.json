@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "نظام استخراج وطباعة شهادات الدراسات العليا الذكي",
-  "version": "43.1",
+  "version": "44.0",
   "description": "منظومة استدلال وتصنيف ذكية لاستخراج وثائق الماجستير والدكتوراه وتصدير Word مطابق للأصل باللغتين العربية والإنجليزية",
   "permissions": [
     "storage",
@@ -19,19 +19,31 @@
         "*://*.cu.edu.eg/*",
         "*://gchreg.eng.cu.edu.eg/*"
       ],
-      "js": ["neural-engine.js", "content.js"],
+      "js": [
+        "neural-engine.js",
+        "ensemble-engine.js",
+        "capture-engine.js",
+        "content.js"
+      ],
       "run_at": "document_idle",
       "all_frames": true
     }
   ],
   "web_accessible_resources": [
     {
-      "resources": ["bylaws.json"],
-      "matches": ["<all_urls>"]
+      "resources": [
+        "bylaws.json"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
     }
   ],
   "action": {
     "default_popup": "popup.html",
     "default_title": "نظام الشهادات الأكاديمية الذكي"
+  },
+  "background": {
+    "service_worker": "background.js"
   }
 }

@@ -45,3 +45,26 @@ The transcript extractor uses these predictions only as high-confidence hints. I
 
 ## Regression tests
 Run `node tests/neural-engine.test.js` from the repository root. The test covers 16 academic label classes and the four personal-data field classes. These are synthetic fixtures; real-world accuracy still requires validation against representative university transcript pages.
+
+
+## Multi-engine lossless extraction (v44.0)
+
+This branch layers three local engines over the previous neural classifier:
+
+1. **Raw DOM evidence capture** (`capture-engine.js`): records the complete page text (including hidden DOM text), all form controls including hidden inputs, select options, table rows/cells, headings/labels, source URL and capture counts.
+2. **Ensemble classifier** (`ensemble-engine.js`): combines domain-specific Arabic/English phrase rules, the compact neural classifier and table-header context. It returns confidence, alternative classes and evidence sources rather than silently choosing among close candidates.
+3. **Non-destructive reconciliation** (`reconcile-engine.js`): merges new values without clearing existing non-empty values, records disagreements in `extractionConflicts`, and preserves repeated course attempts / same-code rows using row identity.
+
+### Persistence and race prevention
+- `background.js` serializes extraction commits from multiple frames to prevent read-modify-write races in Chrome storage.
+- The printable student record remains in `chrome.storage.local` under `cuStudentRecord`.
+- Raw page evidence is stored separately in extension IndexedDB (`CUAcademicEvidence`), keyed by source URL and frame key. It includes table cell text and the full DOM text snapshot; it is not sent to a remote server.
+- The content script continues to use the existing deterministic extraction as the primary path. Ensemble hints are supplemental, and alternate transcript table layouts can be recognized through course-row signals.
+
+### Validation
+Run:
+```sh
+node tests/neural-engine.test.js
+node tests/multi-engine.test.js
+```
+The multi-engine regression test covers 9 semantic classifications, raw hidden-text/table capture, conflict recording, and preservation of repeated attempts. These tests use synthetic fixtures. They do not establish a real-world accuracy percentage or guarantee extraction from every site layout, image-only PDF, canvas, inaccessible cross-origin frame, or scanned document. Review the extraction evidence and conflict list against real university pages before production use.
