@@ -22,6 +22,7 @@
     },
     parseDate: function (text) {
       if (!text) return "";
+      text = normalizeDigits(text).replace(/[٫٬]/g, ".");
       const m = text.match(/(\d{4}[\-\/\.]\d{1,2}[\-\/\.]\d{1,2})|(\d{1,2}[\-\/\.]\d{1,2}[\-\/\.]\d{4})/);
       return m ? m[0].replace(/[\-\.]/g, "/") : "";
     }
@@ -188,6 +189,7 @@
       let overallGpa = "-";
       let detectedDept = "";
       let currentSemester = "";
+      let currentSemester = "";
 
       const normCourseCode = (c) => NLP.normalize(c).replace(/\s+/g, "");
       const failingGrades = new Set(["F", "FA", "W", "I", "UW", "NP", "غ", "راسب"]);
@@ -229,6 +231,7 @@
         const textRow = getRowText(r);
         const normRow = NLP.normalize(textRow);
         const academicHint = window.CUFieldNeural?.classifyAcademicText(textRow) || { type: "", confidence: 0 };
+        const academicHint = window.CUFieldNeural?.classifyAcademicText(textRow) || { type: "", confidence: 0 };
 
         // اسم الطالب إن وجد في الهيدر
         if (textRow.includes("اسم الطالب:") && !p.arName) {
@@ -242,10 +245,10 @@
 
         // المعدل التراكمي العام أو الفصلي
         if (textRow.includes("المعدل التراكمى العام")) {
-          const gm = textRow.match(/([\d\.]+)/);
+          const gm = normalizeDigits(textRow).match(/([\d.]+)/);
           if (gm) overallGpa = gm[1];
-        } else if (textRow.includes("المعدل التراكمى")) {
-          const gm = textRow.match(/([\d\.]+)/);
+        } else if (textRow.includes("المعدل التراكمى") || (academicHint.type === "gpa" && /[0-9٠-٩]/.test(textRow))) {
+          const gm = normalizeDigits(textRow).match(/([\d.]+)/);
           if (gm && gm[1] !== "0" && gm[1] !== "0.0") {
             if (curStage === "master") masterGpa = gm[1];
             else phdGpa = gm[1];
@@ -253,9 +256,11 @@
         }
 
         // عناوين المراحل والفصول
-        const isHeaderRow = r.querySelector("td[colspan]") || normRow.includes("بداية قيد");
-        if (isHeaderRow && (normRow.includes("ماجستير") || normRow.includes("دكتوراه") || normRow.includes("تجزئة"))) {
-          if (normRow.includes("دكتوراه")) {
+        const isHeaderRow = r.querySelector("td[colspan]") || normRow.includes("بداية قيد") || academicHint.type === "masterHeader" || academicHint.type === "phdHeader";
+        if (academicHint.type === "semester1") currentSemester = "first";
+        if (academicHint.type === "semester2") currentSemester = "second";
+        if (isHeaderRow && (normRow.includes("ماجستير") || normRow.includes("دكتوراه") || normRow.includes("تجزئة") || academicHint.type === "masterHeader" || academicHint.type === "phdHeader")) {
+          if (normRow.includes("دكتوراه") || academicHint.type === "phdHeader") {
             curStage = "phd";
             detectedStage = "phd";
           } else if (normRow.includes("ماجستير") || academicHint.type === "masterHeader") {
@@ -267,8 +272,8 @@
           }
 
           const bDate = textRow.match(/\(([^)]+)\)/);
-          if (bDate) {
-            const parsedD = NLP.parseDate(bDate[1]);
+          const parsedD = NLP.parseDate(bDate ? bDate[1] : (academicHint.type === "registrationDate" ? textRow : ""));
+          if (parsedD) {
             if (curStage === "master" && !masterRegDate) masterRegDate = parsedD;
             if (curStage === "phd") phdRegDate = parsedD;
           }
@@ -284,10 +289,11 @@
         if (textRow.includes("كود") && (textRow.includes("مقرر") || textRow.includes("المادة"))) {
           const ths = Array.from(r.querySelectorAll("td, th")).map(c => NLP.normalize(getText(c)));
           ths.forEach((colTitle, idx) => {
-            if (colTitle.includes("كود")) colMap.code = idx;
-            else if (colTitle.includes("مقرر") || colTitle.includes("ماده")) colMap.subject = idx;
-            else if (colTitle.includes("ساع")) colMap.hours = idx;
-            else if (colTitle.includes("تقدير") || colTitle.includes("درج")) colMap.grade = idx;
+            const columnHint = window.CUFieldNeural?.classifyAcademicText(getText(r.querySelectorAll("td, th")[idx]))?.type || "";
+            if (colTitle.includes("كود") || columnHint === "columnCode") colMap.code = idx;
+            else if (colTitle.includes("مقرر") || colTitle.includes("ماده") || columnHint === "columnSubject") colMap.subject = idx;
+            else if (colTitle.includes("ساع") || columnHint === "columnHours") colMap.hours = idx;
+            else if (colTitle.includes("تقدير") || colTitle.includes("درج") || columnHint === "columnGrade") colMap.grade = idx;
           });
           continue;
         }
@@ -351,16 +357,17 @@
       const val = (el.value !== undefined ? el.value : getText(el)).trim();
       if (!val || val.length < 10 || val.length > 600) return;
       const rowTxt = getFieldLabelText(el);
+      const thesisHint = window.CUFieldNeural?.classifyAcademicText(rowTxt + " " + id)?.type || "";
 
       if ((id.includes("en") && (id.includes("title") || id.includes("thesis") || id.includes("subject"))) ||
-          rowTxt.includes("باللغة الإنجليزية") || rowTxt.includes("باللغة الانجليزية") || rowTxt.includes("English")) {
+          rowTxt.includes("باللغة الإنجليزية") || rowTxt.includes("باللغة الانجليزية") || rowTxt.includes("English") || thesisHint === "thesisEnglish") {
         if (/^[A-Za-z0-9\s\-_,:;.'"()\/&]+$/.test(val) && val.split(/\s+/).length >= 3 && !enThesis) {
           enThesis = val.replace(/^["“«]+|["”»]+$/g, "").replace(/\s+/g, " ").trim();
         }
       }
 
       if ((id.includes("ar") && (id.includes("title") || id.includes("thesis") || id.includes("subject"))) ||
-          rowTxt.includes("موضوع البحث") || rowTxt.includes("موضوع الرسالة") || rowTxt.includes("عنوان الرسالة")) {
+          rowTxt.includes("موضوع البحث") || rowTxt.includes("موضوع الرسالة") || rowTxt.includes("عنوان الرسالة") || thesisHint === "thesisArabic") {
         if (/[\u0600-\u06FF]{5,}/.test(val) && !val.includes("موضوع البحث") && !val.includes("لجنة الحكم") && !arThesis) {
           arThesis = val.replace(/^["“«]+|["”»]+$/g, "").replace(/\s+/g, " ").trim();
         }
@@ -388,7 +395,18 @@
     if (facMatch) facDate = NLP.parseDate(facMatch[0]);
 
     const univMatch = rawText.match(/(?:موافقة رئيس الجامعة|مجلس الجامعة)[^\d]*(\d{4}[\-\/\.]\d{1,2}[\-\/\.]\d{1,2}|\d{1,2}[\-\/\.]\d{1,2}[\-\/\.]\d{4})/);
-    if (univMatch) univDate = NLP.parseDate(univMatch[0]);\n\n    // Neural fallback for differently worded approval lines and Arabic-Indic dates.\n    if (!facDate || !univDate) {\n      rawText.split(/[\\r\\n]+/).forEach(line => {\n        const hint = window.CUFieldNeural?.classifyAcademicText(line);\n        const parsed = NLP.parseDate(line);\n        if (!parsed || !hint) return;\n        if (!facDate && hint.type === "facultyApproval") facDate = parsed;\n        if (!univDate && hint.type === "universityApproval") univDate = parsed;\n      });\n    }
+    if (univMatch) univDate = NLP.parseDate(univMatch[0]);
+
+    // Neural fallback for differently worded approval lines and Arabic-Indic dates.
+    if (!facDate || !univDate) {
+      rawText.split(/[\r\n]+/).forEach(line => {
+        const hint = window.CUFieldNeural?.classifyAcademicText(line);
+        const parsed = NLP.parseDate(line);
+        if (!parsed || !hint) return;
+        if (!facDate && hint.type === "facultyApproval") facDate = parsed;
+        if (!univDate && hint.type === "universityApproval") univDate = parsed;
+      });
+    }
 
     if (arThesis || enThesis || facDate || univDate) {
       patch.thesis = {};
