@@ -264,6 +264,8 @@ document.addEventListener("DOMContentLoaded", () => {
     similarity: function (str1, str2) {
       const s1 = this.normalize(str1);
       const s2 = this.normalize(str2);
+      // Empty course names must never count as a semantic match.
+      if (!s1 || !s2) return 0;
       if (s1 === s2) return 1.0;
       if (s1.includes(s2) || s2.includes(s1)) return 0.85;
       const cleanWord = w => (w.startsWith("ال") && w.length > 3 ? w.substring(2) : w);
