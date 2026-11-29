@@ -682,31 +682,30 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  // زرار الفحص التلقائي فائق السرعة
+  // إعادة الفحص دون إعادة حقن content.js؛ هذا يمنع تكرار MutationObserver.
   btnReSync.addEventListener("click", async () => {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab) return;
-    badgeStatus.textContent = "⚡ جاري الفحص السريع...";
+    badgeStatus.textContent = "⚡ جاري فحص الصفحة والإطارات...";
     badgeStatus.className = "status sync";
 
     try {
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (!tab?.id) throw new Error("لا توجد علامة تبويب نشطة");
+
       await chrome.scripting.executeScript({
         target: { tabId: tab.id, allFrames: true },
-        files: ["content.js"]
+        func: () => window.dispatchEvent(new Event("cu:rescan"))
       });
-      setTimeout(() => {
-        autoSyncBylawWithStudentDept();
-        renderUI();
-        badgeStatus.textContent = "تم استخلاص كافة البيانات بنجاح ⚡";
-        badgeStatus.className = "status ok";
-      }, 120);
-    } catch (e) {
-      setTimeout(() => {
-        autoSyncBylawWithStudentDept();
-        renderUI();
-        badgeStatus.textContent = "تم التحديث بنجاح ✓";
-        badgeStatus.className = "status ok";
-      }, 150);
+
+      // يتيح لمحرك الاستخراج إنهاء القراءة وحفظ السجل قبل تحديث الواجهة.
+      await new Promise(resolve => setTimeout(resolve, 450));
+      autoSyncBylawWithStudentDept();
+      renderUI();
+      badgeStatus.textContent = "اكتمل الفحص وتحديث البيانات ✓";
+      badgeStatus.className = "status ok";
+    } catch (error) {
+      console.error("فشل إعادة الفحص:", error);
+      badgeStatus.textContent = "تعذر فحص هذه الصفحة؛ افتح صفحة الجامعة وحاول مجدداً";
+      badgeStatus.className = "status sync";
     }
   });
 
