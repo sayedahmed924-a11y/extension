@@ -9,25 +9,28 @@
     "scripting"
   ],
   "host_permissions": [
-    "*://*.cu.edu.eg/*",
-    "*://gchreg.eng.cu.edu.eg/*",
-    "<all_urls>"
+    "*://*.cu.edu.eg/*"
   ],
   "content_scripts": [
     {
       "matches": [
-        "*://*.cu.edu.eg/*",
-        "*://gchreg.eng.cu.edu.eg/*"
+        "*://*.cu.edu.eg/*"
       ],
-      "js": ["content.js"],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_idle",
       "all_frames": true
     }
   ],
   "web_accessible_resources": [
     {
-      "resources": ["bylaws.json"],
-      "matches": ["<all_urls>"]
+      "resources": [
+        "bylaws.json"
+      ],
+      "matches": [
+        "*://*.cu.edu.eg/*"
+      ]
     }
   ],
   "action": {
