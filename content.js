@@ -5,6 +5,10 @@
 (function () {
   "use strict";
 
+  // Prevent duplicate observers/listeners when the popup requests a re-scan.
+  if (window.__cuAcademicExtractorInitialized) return;
+  window.__cuAcademicExtractorInitialized = true;
+
   const NLP = {
     normalize: function (str) {
       if (!str) return "";
@@ -20,13 +24,21 @@
     },
     parseDate: function (text) {
       if (!text) return "";
-      const m = text.match(/(\d{4}[\-\/\.]\d{1,2}[\-\/\.]\d{1,2})|(\d{1,2}[\-\/\.]\d{1,2}[\-\/\.]\d{4})/);
+      const western = String(text).replace(/[٠-٩۰-۹]/g, digit => {
+        const code = digit.charCodeAt(0);
+        return String(code >= 0x06F0 ? code - 0x06F0 : code - 0x0660);
+      });
+      const m = western.match(/(\d{4}[\-\/.]\d{1,2}[\-\/.]\d{1,2})|(\d{1,2}[\-\/.]\d{1,2}[\-\/.]\d{4})/);
       return m ? m[0].replace(/[\-\.]/g, "/") : "";
     }
   };
 
   // قراءة النص بغض النظر عن حالة الإظهار CSS visibility:hidden
   const getText = (el) => (el ? (el.textContent || "").replace(/\s+/g, " ").trim() : "");
+  const toWesternDigits = (value) => String(value || "").replace(/[٠-٩۰-۹]/g, digit => {
+    const code = digit.charCodeAt(0);
+    return String(code >= 0x06F0 ? code - 0x06F0 : code - 0x0660);
+  });
   const getRowText = (tr) => Array.from(tr.cells || tr.children || []).map(c => getText(c)).join(" ").trim();
 
   function getFieldLabelText(el) {
@@ -68,7 +80,7 @@
       const id = (el.id || "").toLowerCase();
       const nameAttr = (el.name || "").toLowerCase();
       const labelTxt = getFieldLabelText(el);
-      const val = el.value?.trim() || "";
+      const val = toWesternDigits(el.value?.trim() || "");
 
       if (val && !p.arName) {
         if (id.includes("arname") || nameAttr.includes("arname") ||
@@ -107,7 +119,7 @@
       }
     }
     if (!p.nationalId) {
-      const nm = pageText.match(/[23]\d{13}/);
+      const nm = toWesternDigits(pageText).match(/[23]\d{13}/);
       if (nm) p.nationalId = nm[0];
     }
 
@@ -448,6 +460,9 @@
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(executeFastExtraction, window === window.top ? 150 : 220);
   }
+
+  // Re-scan signal is dispatched into every frame without re-injecting this script.
+  window.addEventListener("cu:rescan", scheduleExtraction);
 
   chrome.runtime.onMessage?.addListener((request, sender, sendResponse) => {
     if (request.action === "reScanPage") {
