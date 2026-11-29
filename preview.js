@@ -37,7 +37,7 @@ document.addEventListener("DOMContentLoaded", () => {
       sheet.classList.remove("editing-active");
       btnEdit.innerHTML = "✏️ تعديل";
       btnEdit.style.background = "#475569";
-      editBadge.textContent = "(تم الحفظ وإغلاق التعديل)";
+      editBadge.textContent = "(تم إغلاق وضع التعديل؛ التغييرات الحالية متاحة للتصدير والطباعة)";
       editBadge.style.color = "#86efac";
     }
   });
