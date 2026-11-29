@@ -42,8 +42,6 @@
     if (/دوله|محافظه الميلاد|بلد الميلاد|country|birthplace/.test(l + " " + id)) return 3;
     if (/اسم.*انجليزي|الاسم.*انجليزي|جواز السفر/.test(l) || /english|enname|studentnameen|passport/.test(id)) return 1;
     if (/اسم.*عربي|الاسم.*عربي|اسم الطالب/.test(l) || /arabic|arname|studentnamear/.test(id)) return 0;
-    if (/^[\u0600-\u06FF\s.'-]{4,}$/.test(value) && v.length > 5) return 0;
-    if (/^[a-z\s.'-]{4,}$/i.test(value) && v.length > 5) return 1;
     return -1;
   }
 
@@ -59,6 +57,7 @@
   }
   let net = makeNetwork();
   let trainedSamples = 0;
+  let lastTrainingSignature = "";
 
   function forward(x) {
     const h = net.b1.map((b, j) => Math.tanh(b + x.reduce((s, v, i) => s + v * net.w1[i][j], 0)));
@@ -96,8 +95,10 @@
     });
 
     // Learn from high-signal labels on the current university page.
-    for (let epoch = 0; epoch < 12; epoch++) {
-      candidates.forEach(c => train(c.x, c.target));
+    const signature = candidates.map(c => c.target + ":" + c.x.join("")).join("|");
+    if (signature && signature !== lastTrainingSignature) {
+      for (let epoch = 0; epoch < 6; epoch++) candidates.forEach(c => train(c.x, c.target));
+      lastTrainingSignature = signature;
     }
 
     const best = {};
