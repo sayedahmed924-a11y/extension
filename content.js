@@ -5,6 +5,8 @@
 (function () {
   "use strict";
 
+  const normalizeDigits = (value) => String(value || "").replace(/[٠-٩۰-۹]/g, d => String("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹".indexOf(d) % 10));
+
   const NLP = {
     normalize: function (str) {
       if (!str) return "";
@@ -185,6 +187,7 @@
       let phdGpa = "-";
       let overallGpa = "-";
       let detectedDept = "";
+      let currentSemester = "";
 
       const normCourseCode = (c) => NLP.normalize(c).replace(/\s+/g, "");
       const failingGrades = new Set(["F", "FA", "W", "I", "UW", "NP", "غ", "راسب"]);
@@ -225,6 +228,7 @@
         const r = rows[i];
         const textRow = getRowText(r);
         const normRow = NLP.normalize(textRow);
+        const academicHint = window.CUFieldNeural?.classifyAcademicText(textRow) || { type: "", confidence: 0 };
 
         // اسم الطالب إن وجد في الهيدر
         if (textRow.includes("اسم الطالب:") && !p.arName) {
@@ -254,7 +258,7 @@
           if (normRow.includes("دكتوراه")) {
             curStage = "phd";
             detectedStage = "phd";
-          } else if (normRow.includes("ماجستير")) {
+          } else if (normRow.includes("ماجستير") || academicHint.type === "masterHeader") {
             curStage = "master";
             detectedStage = "master";
           } else if (normRow.includes("تجزئة")) {
@@ -299,7 +303,7 @@
           if (code && subject && !code.includes("كود") && hours !== "0.0" && hours !== "0" && grade !== "" && !grade.includes("معفى") && !grade.includes("UNKNOWN")) {
             // رقم تسلسلي موحد يحافظ على ترتيب الصفوف حتى عند تعدد الجداول.
             const rowIndex = i;
-            const courseObj = { code, subject, hours, grade, rowIndex };
+            const courseObj = { code, subject, hours, grade, rowIndex, ...(currentSemester ? { semester: currentSemester } : {}) };
             const targetArr = curStage === "master" ? masterCourses : phdCourses;
             const nCode = normCourseCode(code);
             const existingIdx = targetArr.findIndex(c => normCourseCode(c.code) === nCode);
@@ -384,7 +388,7 @@
     if (facMatch) facDate = NLP.parseDate(facMatch[0]);
 
     const univMatch = rawText.match(/(?:موافقة رئيس الجامعة|مجلس الجامعة)[^\d]*(\d{4}[\-\/\.]\d{1,2}[\-\/\.]\d{1,2}|\d{1,2}[\-\/\.]\d{1,2}[\-\/\.]\d{4})/);
-    if (univMatch) univDate = NLP.parseDate(univMatch[0]);
+    if (univMatch) univDate = NLP.parseDate(univMatch[0]);\n\n    // Neural fallback for differently worded approval lines and Arabic-Indic dates.\n    if (!facDate || !univDate) {\n      rawText.split(/[\\r\\n]+/).forEach(line => {\n        const hint = window.CUFieldNeural?.classifyAcademicText(line);\n        const parsed = NLP.parseDate(line);\n        if (!parsed || !hint) return;\n        if (!facDate && hint.type === "facultyApproval") facDate = parsed;\n        if (!univDate && hint.type === "universityApproval") univDate = parsed;\n      });\n    }
 
     if (arThesis || enThesis || facDate || univDate) {
       patch.thesis = {};
