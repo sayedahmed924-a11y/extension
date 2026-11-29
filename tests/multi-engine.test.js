@@ -26,7 +26,7 @@ const oldRecord = {
   masterCourses: [{ code: "M101", subject: "رياضيات", hours: "3", grade: "F", rowIndex: 2 }]
 };
 const merged = globalThis.CUReconcileEngine.mergeRecord(oldRecord, {
-  personal: { enName: "Ahmed" },
+  personal: { enName: "Ahmed", arName: "أحمد محمد" },
   hasTranscript: true,
   masterCourses: [
     { code: "M101", subject: "رياضيات", hours: "3", grade: "A", rowIndex: 2 },
