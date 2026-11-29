@@ -100,6 +100,33 @@
       }
     });
 
+    // Neural semantic reranking: fills only fields that deterministic rules did not find.
+    // Low-confidence guesses are ignored; the existing extraction rules remain the fallback.
+    if (window.CUFieldNeural && allControls.length) {
+      try {
+        const neuralResult = window.CUFieldNeural.rank(allControls, getFieldLabelText);
+        const fields = neuralResult && neuralResult.fields ? neuralResult.fields : {};
+        if (!p.arName && fields.arName && fields.arName.confidence >= 0.50 &&
+            /[\u0600-\u06FF]{2,}/.test(fields.arName.value)) {
+          p.arName = fields.arName.value;
+        }
+        if (!p.enName && fields.enName && fields.enName.confidence >= 0.50 &&
+            /^[A-Za-z\s.\-']{3,}$/.test(fields.enName.value)) {
+          p.enName = fields.enName.value;
+        }
+        if (!p.nationalId && fields.nationalId && fields.nationalId.confidence >= 0.50) {
+          const neuralId = fields.nationalId.value.match(/[23]\d{13}/);
+          if (neuralId) p.nationalId = neuralId[0];
+        }
+        if (!p.birthCountry && fields.birthCountry && fields.birthCountry.confidence >= 0.50 &&
+            fields.birthCountry.value.length < 90) {
+          p.birthCountry = fields.birthCountry.value;
+        }
+      } catch (neuralError) {
+        // Extraction must continue normally if the optional neural engine fails.
+      }
+    }
+
     if (!p.arName) {
       const m = pageText.match(/(?:اسم الطالب|الاسم)\s*[:]\s*([^\r\n\t,–\-]+?)(?=\s*(?:فصل الالتحاق|الجنسية|الرقم|تاريخ|بداية قيد|$))/);
       if (m && !m[1].includes("جامعة") && !m[1].includes("كلية") && m[1].trim().length > 4) {
