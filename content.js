@@ -5,6 +5,10 @@
 (function () {
   "use strict";
 
+  // Prevent duplicate observers/listeners when the popup requests a re-scan.
+  if (window.__cuAcademicExtractorInitialized) return;
+  window.__cuAcademicExtractorInitialized = true;
+
   const NLP = {
     normalize: function (str) {
       if (!str) return "";
@@ -448,6 +452,9 @@
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(executeFastExtraction, window === window.top ? 150 : 220);
   }
+
+  // Re-scan signal is dispatched into every frame without re-injecting this script.
+  window.addEventListener("cu:rescan", scheduleExtraction);
 
   chrome.runtime.onMessage?.addListener((request, sender, sendResponse) => {
     if (request.action === "reScanPage") {
