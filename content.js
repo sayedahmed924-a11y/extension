@@ -257,6 +257,11 @@
         const isHeaderRow = r.querySelector("td[colspan]") || normRow.includes("بداية قيد") || academicHint.type === "masterHeader" || academicHint.type === "phdHeader";
         if (academicHint.type === "semester1") currentSemester = "first";
         if (academicHint.type === "semester2") currentSemester = "second";
+        if (academicHint.type === "registrationDate") {
+          const registrationDate = NLP.parseDate(textRow);
+          if (registrationDate && curStage === "master" && !masterRegDate) masterRegDate = registrationDate;
+          if (registrationDate && curStage === "phd") phdRegDate = registrationDate;
+        }
         if (isHeaderRow && (normRow.includes("ماجستير") || normRow.includes("دكتوراه") || normRow.includes("تجزئة") || academicHint.type === "masterHeader" || academicHint.type === "phdHeader")) {
           if (normRow.includes("دكتوراه") || academicHint.type === "phdHeader") {
             curStage = "phd";
