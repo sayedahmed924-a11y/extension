@@ -184,11 +184,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     deduceBirthAndGender: function (nid, p = {}) {
       const clean = String(nid || "").replace(/\D/g, "");
-      let isFemale = false;
+      let isFemale = null;
       let dobAr = p.dob || "-";
       let dobEn = p.dob || "-";
-      let birthPlaceAr = "القاهرة";
-      let birthPlaceEn = "Cairo";
+      let birthPlaceAr = "-";
+      let birthPlaceEn = "-";
       let isAbroad = false;
 
       if (clean.length === 14) {
@@ -204,7 +204,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const govCode = clean.substring(7, 9);
         if (govCode === "88") isAbroad = true;
 
-        const govInfo = this.governoratesDB[govCode] || { ar: "القاهرة", en: "Cairo" };
+        const govInfo = this.governoratesDB[govCode] || { ar: "غير محدد", en: "Not specified" };
         birthPlaceAr = isAbroad ? govInfo.ar : `محافظة / ${govInfo.ar}`;
         birthPlaceEn = govInfo.en;
 
@@ -220,13 +220,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
       return {
         isFemale,
-        genderAr: isFemale ? "أنثى" : "ذكر",
-        titlePrefixAr: isFemale ? "المهندسة / " : "المهندس / ",
-        degObtainedAr: isFemale ? "مقيدة لدرجة" : "مقيد لدرجة",
-        passedPhraseAr: isFemale ? "* وقد اجتازت سيادتها بنجاح المقررات الخاصة لدرجة" : "* وقد اجتاز سيادته بنجاح المقررات الخاصة لدرجة",
-        nationalityAr: isFemale ? "مصرية" : "مصري",
-        nationalityEn: "Egyptian",
-        titlePrefixEn: "Engineer : ",
+        genderAr: isFemale === null ? "غير محدد" : (isFemale ? "أنثى" : "ذكر"),
+        titlePrefixAr: isFemale === null ? "الطالب/الطالبة / " : (isFemale ? "المهندسة / " : "المهندس / "),
+        degObtainedAr: isFemale === null ? "مقيد/مقيدة لدرجة" : (isFemale ? "مقيدة لدرجة" : "مقيد لدرجة"),
+        passedPhraseAr: isFemale === null ? "* وقد اجتاز/اجتازت بنجاح المقررات الخاصة لدرجة" : (isFemale ? "* وقد اجتازت سيادتها بنجاح المقررات الخاصة لدرجة" : "* وقد اجتاز سيادته بنجاح المقررات الخاصة لدرجة"),
+        nationalityAr: clean.length === 14 ? (isFemale ? "مصرية" : "مصري") : "غير محددة",
+        nationalityEn: clean.length === 14 ? "Egyptian" : "Not specified",
+        titlePrefixEn: isFemale === null ? "Candidate: " : "Engineer : ",
         dobAr,
         dobEn,
         birthPlaceAr,
@@ -237,7 +237,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     getLetterGradeFromGPA: function (gpaStr) {
       const g = parseFloat(gpaStr);
-      if (isNaN(g)) return "B+";
+      if (isNaN(g)) return "-";
       if (g >= 4.0) return "A";
       if (g >= 3.7) return "A-";
       if (g >= 3.3) return "B+";
@@ -275,8 +275,8 @@ document.addEventListener("DOMContentLoaded", () => {
     },
 
     detectDepartmentKey: function (deptName, bylaws) {
-      if (!deptName) return Object.keys(bylaws)[0] || "";
-      let bestKey = Object.keys(bylaws)[0] || "";
+      if (!deptName || !String(deptName).trim()) return "";
+      let bestKey = "";
       let maxScore = -1;
       for (const key of Object.keys(bylaws)) {
         if (!bylaws[key]?.courses) continue;
@@ -285,7 +285,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const score = Math.max(this.similarity(deptName, nameAr), this.similarity(deptName, nameEn));
         if (score > maxScore) { maxScore = score; bestKey = key; }
       }
-      return bestKey;
+      return maxScore >= 0.35 ? bestKey : "";
     },
 
     findCourseInBylaws: function (code, subject) {
@@ -545,7 +545,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const activeList = activeStage === "master" ? masterList : phdList;
       const reportedGpa = activeStage === "master" ? (data.masterGpa || "-") : (data.phdGpa || "-");
-      const regDate = activeStage === "master" ? (data.masterRegDate || "1 / 10 / 2018") : (data.phdRegDate || "1 / 10 / 2022");
+      const regDate = activeStage === "master" ? (data.masterRegDate || "-") : (data.phdRegDate || "-");
 
       countMaster.textContent = masterList.length;
       countPhD.textContent = phdList.length;
@@ -719,8 +719,12 @@ document.addEventListener("DOMContentLoaded", () => {
       const th = d.thesis || {};
 
       const courses = activeStage === "master" ? (d.masterCourses || []) : (d.phdCourses || []);
-      const gpa = activeStage === "master" ? (d.masterGpa || "3.30") : (d.phdGpa || "3.50");
-      const studentNameAr = p.arName || d.studentName || "رشا يسرى محمد اسماعيل";
+      const gpa = activeStage === "master" ? (d.masterGpa || "-") : (d.phdGpa || "-");
+      const studentNameAr = p.arName || d.studentName || "";
+      if (!studentNameAr.trim()) {
+        alert("لا توجد بيانات طالب مستخرجة. افتح صفحة الطالب وأعد الفحص قبل إصدار الشهادة.");
+        return;
+      }
 
       let studentNameEn = p.enName || d.studentNameEn;
       if (studentNameEn) {
@@ -735,12 +739,12 @@ document.addEventListener("DOMContentLoaded", () => {
       const birthAndGender = LogicEngine.deduceBirthAndGender(p.nationalId, p);
 
       const deptKey = AcademicNLP.detectDepartmentKey(d.department, bylawsDB);
-      const deptAr = (bylawsDB[deptKey]?.name_ar || d.department || "الهندسة المعمارية").replace(/^قسم\s+/, "");
-      const deptEn = (bylawsDB[deptKey]?.name_en || d.department || "Architectural Engineering").replace(/\s+Department$/i, "");
+      const deptAr = (bylawsDB[deptKey]?.name_ar || d.department || "غير محدد").replace(/^قسم\s+/, "");
+      const deptEn = (bylawsDB[deptKey]?.name_en || d.department || "Not specified").replace(/\s+Department$/i, "");
 
       const audit = AcademicNLP.auditGPA(courses, gpa);
-      const effGpa = audit.computedGPA || (gpa !== "-" ? gpa : "3.30");
-      const letterGrade = LogicEngine.getLetterGradeFromGPA(effGpa);
+      const effGpa = audit.computedGPA || gpa;
+      const letterGrade = effGpa !== "-" ? LogicEngine.getLetterGradeFromGPA(effGpa) : "-";
 
       const photoHtml = d.photo 
         ? `<img src="${d.photo}" width="92" height="112" style="width:92px; height:112px; object-fit:cover;">` 
@@ -768,10 +772,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const today = new Date();
     const printDate = toEasternArabicNumerals(`${today.getFullYear()}/${today.getMonth() + 1}/${today.getDate()}`);
     const dobFormatted = toEasternArabicNumerals(bg.dobAr);
-    const nidFormatted = toEasternArabicNumerals(ctx.p.nationalId || "28906220103506");
+    const nidFormatted = toEasternArabicNumerals(ctx.p.nationalId || "-");
 
-    const facDate = formatArabicDate(ctx.th.facultyApprovalDate || "21 / 10 / 2026");
-    const univDate = formatArabicDate(ctx.th.universityApprovalDate || "28 / 10 / 2026");
+    const facDate = formatArabicDate(ctx.th.facultyApprovalDate || "");
+    const univDate = formatArabicDate(ctx.th.universityApprovalDate || "");
 
     const degTitle = activeStage === "master" ? "ماجستير العلوم" : "دكتوراه الفلسفة";
     const degWord = activeStage === "master" ? "الماجستير" : "الدكتوراه";
@@ -963,12 +967,12 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderEnglishDocument(docType, ctx) {
     const bg = ctx.birthAndGender;
     const degTitleEn = activeStage === "master" ? "MASTER OF SCIENCE" : "DOCTOR OF PHILOSOPHY";
-    const nidEn = ctx.p.nationalId || "28906220103506";
+    const nidEn = ctx.p.nationalId || "-";
 
     const today = new Date();
     const issueDate = `${today.getDate()} / ${today.getMonth() + 1} / ${today.getFullYear()}`;
-    const facDateEn = formatEnglishDate(ctx.th.facultyApprovalDate || "21 / 10 / 2026");
-    const univDateEn = formatEnglishDate(ctx.th.universityApprovalDate || "28 / 10 / 2026");
+    const facDateEn = formatEnglishDate(ctx.th.facultyApprovalDate || "");
+    const univDateEn = formatEnglishDate(ctx.th.universityApprovalDate || "");
 
     // ترويسة بدون كلمة جامعة القاهرة، الصورة على اليسار
     const headerEn = `
