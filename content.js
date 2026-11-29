@@ -299,10 +299,25 @@
         // صفوف المواد
         const cells = r.querySelectorAll("td");
         if (cells.length >= 4) {
-          const code = getText(cells[colMap.code]);
-          const subject = getText(cells[colMap.subject]);
-          const hours = getText(cells[colMap.hours]) || "3.0";
-          const grade = getText(cells[colMap.grade]);
+          let code = getText(cells[colMap.code]);
+          let subject = getText(cells[colMap.subject]);
+          let hours = getText(cells[colMap.hours]) || "3.0";
+          let grade = getText(cells[colMap.grade]);
+
+          // If the neural classifier recognizes a course row, recover shifted columns conservatively.
+          if (academicHint.type === "courseRow" && (!code || !subject || !grade)) {
+            const values = Array.from(cells).map(cell => getText(cell));
+            const codeValue = values.find(value => /[\u0600-\u06FF]{2,}\s*\d{3}|[A-Z]{2,}\s*\d{3}/i.test(value));
+            const gradeValue = values.find(value => /^(A\+?|A-|B\+?|B-|C\+?|C-|D\+?|D-|F|ممتاز|جيد جدا|جيد|مقبول|راسب|غ)$/i.test(value.trim()));
+            const hoursValue = values.find(value => /^\d{1,2}(?:\.\d{1,2})?$/.test(value.trim()) && Number(value) > 0 && Number(value) <= 60);
+            if (!code && codeValue) code = codeValue;
+            if (!grade && gradeValue) grade = gradeValue;
+            if (hoursValue && (!hours || hours === "3.0")) hours = hoursValue;
+            if (!subject) {
+              subject = values.find(value => value.length > 4 && value !== code && value !== grade &&
+                value !== hours && !/[\u0600-\u06FF]{2,}\s*\d{3}|[A-Z]{2,}\s*\d{3}/i.test(value)) || "";
+            }
+          }
 
           if (code && subject && !code.includes("كود") && hours !== "0.0" && hours !== "0" && grade !== "" && !grade.includes("معفى") && !grade.includes("UNKNOWN")) {
             // رقم تسلسلي موحد يحافظ على ترتيب الصفوف حتى عند تعدد الجداول.
