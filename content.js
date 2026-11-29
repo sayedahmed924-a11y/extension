@@ -189,7 +189,6 @@
       let overallGpa = "-";
       let detectedDept = "";
       let currentSemester = "";
-      let currentSemester = "";
 
       const normCourseCode = (c) => NLP.normalize(c).replace(/\s+/g, "");
       const failingGrades = new Set(["F", "FA", "W", "I", "UW", "NP", "غ", "راسب"]);
