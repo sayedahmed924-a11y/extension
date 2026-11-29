@@ -183,7 +183,10 @@ document.addEventListener("DOMContentLoaded", () => {
     },
 
     deduceBirthAndGender: function (nid, p = {}) {
-      const clean = String(nid || "").replace(/\D/g, "");
+      const clean = String(nid || "").replace(/[٠-٩۰-۹]/g, digit => {
+        const code = digit.charCodeAt(0);
+        return String(code >= 0x06F0 ? code - 0x06F0 : code - 0x0660);
+      }).replace(/\D/g, "");
       let isFemale = null;
       let dobAr = p.dob || "-";
       let dobEn = p.dob || "-";
@@ -367,7 +370,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function formatArabicDate(dateStr) {
     if (!dateStr || dateStr.trim() === "" || dateStr === "-") return "";
-    const cleanStr = dateStr.replace(/[^\d\/\-]/g, " ").trim();
+    const westernDate = String(dateStr).replace(/[٠-٩۰-۹]/g, digit => {
+      const code = digit.charCodeAt(0);
+      return String(code >= 0x06F0 ? code - 0x06F0 : code - 0x0660);
+    });
+    const cleanStr = westernDate.replace(/[^\d\/\-]/g, " ").trim();
     const parts = cleanStr.split(/[\/\-\s]+/).filter(Boolean);
     if (parts.length === 3) {
       let d, m, y;
