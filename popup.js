@@ -730,12 +730,14 @@ document.addEventListener("DOMContentLoaded", () => {
       const courses = activeStage === "master" ? (d.masterCourses || []) : (d.phdCourses || []);
       const gpa = activeStage === "master" ? (d.masterGpa || "-") : (d.phdGpa || "-");
       const studentNameAr = p.arName || d.studentName || "";
-      if (!studentNameAr.trim()) {
-        alert("لا توجد بيانات طالب مستخرجة. افتح صفحة الطالب وأعد الفحص قبل إصدار الشهادة.");
+      const savedStudentNameEn = p.enName || d.studentNameEn || "";
+      if ((printLanguage === "ar" && !studentNameAr.trim()) ||
+          (printLanguage === "en" && !studentNameAr.trim() && !savedStudentNameEn.trim())) {
+        alert("لا يوجد اسم طالب كافٍ لإصدار الشهادة باللغة المختارة. افتح صفحة الطالب وأعد الفحص.");
         return;
       }
 
-      let studentNameEn = p.enName || d.studentNameEn;
+      let studentNameEn = savedStudentNameEn;
       if (studentNameEn) {
         studentNameEn = LogicEngine.toTitleCase(studentNameEn);
       } else {
