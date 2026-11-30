@@ -505,7 +505,7 @@
         } catch (e) { /* Cross-origin frames run their own content script. */ }
       });
     }
-    if (patches.length === 0 && snapshots.length === 0) return;
+    if (patches.length === 0 && snapshots.length === 0 && apiEvidenceQueue.length === 0) return;
 
     const apiResponses = apiEvidenceQueue.splice(0, 30);
     chrome.runtime.sendMessage({ action: "CU_COMMIT_EXTRACTION", patches, snapshots, apiResponses }, response => {
