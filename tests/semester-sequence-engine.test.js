@@ -48,4 +48,19 @@ const helpers={
  const p=engine.buildPlan([table(["كود المادة"],true)],helpers);
  assert.equal(p.status,"registration-anchor-not-found");
 }
-console.log("semester-sequence-engine: 4 test groups passed");
+
+{
+ const shared=table([
+  "بداية قيد",
+  "كود المادة اسم المقرر التقدير",
+  "مقرر أول",
+  "كود المادة اسم المقرر التقدير",
+  "مقرر ثان"
+ ],true);
+ const p=engine.buildPlan([shared],helpers);
+ assert.equal(p.verified,true);
+ assert.equal(p.groups.length,2);
+ assert.equal(p.rows.find(x=>x.row.text==="مقرر أول").semester,"first");
+ assert.equal(p.rows.find(x=>x.row.text==="مقرر ثان").semester,"second");
+}
+console.log("semester-sequence-engine: 5 test groups passed");
