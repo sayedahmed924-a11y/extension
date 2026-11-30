@@ -62,14 +62,24 @@
 
   function extractDocumentData(doc) {
     if (!doc || !doc.body) return null;
-    const pageText = (doc.body.textContent || "").replace(/\s+/g, " ");
+    const relevantTextNodes = Array.from(doc.querySelectorAll("label,td,th,p,span,div"))
+      .filter(el => {
+        const t = el.childElementCount ? "" : getText(el);
+        return t && /اسم الطالب|الاسم باللغة|اسم باللغة|الرقم القومي|دولة محافظة الميلاد|موضوع البحث|موضوع الرسالة|عنوان الرسالة|thesis title|research title|موافقة مجلس الكلية|موافقة رئيس الجامعة|مجلس الجامعة|بداية قيد/i.test(t);
+      }).map(getText).filter(Boolean);
+    const pageText = relevantTextNodes.join(" ").replace(/\\s+/g, " ");
     if (pageText.length < 15) return null;
 
     let patch = {};
     let hasNewData = false;
 
     // 1. البيانات الشخصية
-    const allControls = Array.from(doc.querySelectorAll("input, select, textarea"));
+    const allControls = Array.from(doc.querySelectorAll("input, select, textarea")).filter(el => {
+      const idName = ((el.id || "") + " " + (el.name || "")).toLowerCase();
+      const label = getFieldLabelText(el);
+      return /arname|enname|idno|country|birth(day|month|year)|thesis|title|subject/.test(idName) ||
+        /اسم الطالب|الاسم باللغة|اسم باللغة|الرقم القومي|دولة محافظة الميلاد|موضوع البحث|موضوع الرسالة|عنوان الرسالة|باللغة الإنجليزية|باللغة الانجليزية/.test(label);
+    });
     let p = {};
 
     allControls.forEach(el => {
@@ -147,27 +157,7 @@
       if (nm) p.nationalId = nm[0];
     }
 
-    // Multi-engine ensemble: keep deterministic extraction primary and record independent evidence.
-    if (window.CUEnsembleEngine && window.CUCaptureEngine) {
-      try {
-        const snapshot = window.CUCaptureEngine.capture(doc);
-        const analysis = window.CUEnsembleEngine.analyze(snapshot);
-        if (analysis) patch.extractionAudit = {
-          sourceUrl: snapshot.url, capturedAt: snapshot.capturedAt, counts: snapshot.counts,
-          classifiedRows: analysis.summary.classifiedRows,
-          unclassifiedRows: analysis.summary.unclassifiedRows,
-          candidateTypes: analysis.summary.candidateTypes
-        };
-        if (window.CUAdvancedEngines) {
-          patch.advancedExtractionAudit = window.CUAdvancedEngines.audit(snapshot, analysis);
-        }
-        if (window.CUNormalizationEngine && patch.personal) {
-          patch.personal = window.CUNormalizationEngine.normalizeRecord({ personal: patch.personal }).personal;
-        }
-      } catch (engineError) {}
-    }
-
-    const dayEl = doc.querySelector('input[id*="BirthDay"], select[id*="BirthDay"]');
+    // No page-wide snapshots or generic evidence are created.\n\n    const dayEl = doc.querySelector('input[id*="BirthDay"], select[id*="BirthDay"]');
     const monthEl = doc.querySelector('select[id*="BirthMonth"], input[id*="BirthMonth"]');
     const yearEl = doc.querySelector('input[id*="BirthYear"], select[id*="BirthYear"]');
 
@@ -417,7 +407,7 @@
       }
     });
 
-    const rawText = (doc.body.innerText || doc.body.textContent || "");
+    const rawText = relevantTextNodes.join("\\n");
     if (!arThesis) {
       const arBlock = rawText.match(/(?:موضوع البحث|موضوع الرسالة|عنوان الرسالة)(?:\s*باللغة العربية)?\s*[:\-]*([\s\S]{10,500}?)(?=(?:موضوع البحث باللغة|عنوان البحث باللغة|Thesis Title|أعضاء لجنة|تشكيل لجنة|لجنة الحكم|المشرفون|تاريخ|موافقة|$))/i);
       if (arBlock && arBlock[1]) {
@@ -463,52 +453,23 @@
     return hasNewData ? patch : null;
   }
 
-  let apiEvidenceQueue = [];
-  window.addEventListener("message", event => {
-    if (event.source !== window || event.origin !== window.location.origin) return;
-    const message = event.data;
-    if (!message || message.channel !== "CU_API_CAPTURE_V1" || !message.payload) return;
-    const item = message.payload;
-    if (typeof item.url !== "string" || !item.url.startsWith(window.location.origin + "/")) return;
-    if (apiEvidenceQueue.length >= 30) apiEvidenceQueue.shift();
-    apiEvidenceQueue.push(item);
-    scheduleExtraction();
-  });
-
   function executeFastExtraction() {
-    let patches = [];
-    let snapshots = [];
+    const patches = [];
     const collect = doc => {
-      if (window.CUCaptureEngine) {
-        try {
-          const raw = window.CUCaptureEngine.capture(doc);
-          if (raw) {
-            raw.deepDOM = window.CUDeepDOMEngine?.capture(doc) || null;
-            raw.virtualGrids = window.CUVirtualGridEngine?.scan(doc) || [];
-            raw.pagination = window.CUPaginationEngine?.inspect(doc) || null;
-            raw.multiState = window.CUMultiStateEngine?.inspect(doc) || null;
-            raw.integrity = window.CUIntegrityEngine?.audit(raw, raw.deepDOM, raw.virtualGrids, raw.pagination) || null;
-            snapshots.push(raw);
-          }
-        } catch (e) {}
-      }
       const patch = extractDocumentData(doc);
       if (patch) patches.push(patch);
     };
     collect(document);
-
     if (window === window.top) {
       Array.from(document.querySelectorAll("iframe")).forEach(frame => {
         try {
           const frameDoc = frame.contentDocument || frame.contentWindow?.document;
           if (frameDoc) collect(frameDoc);
-        } catch (e) { /* Cross-origin frames run their own content script. */ }
+        } catch (e) { /* Cross-origin frames run their own permitted content script. */ }
       });
     }
-    if (patches.length === 0 && snapshots.length === 0 && apiEvidenceQueue.length === 0) return;
-
-    const apiResponses = apiEvidenceQueue.splice(0, 30);
-    chrome.runtime.sendMessage({ action: "CU_COMMIT_EXTRACTION", patches, snapshots, apiResponses }, response => {
+    if (!patches.length) return;
+    chrome.runtime.sendMessage({ action: "CU_COMMIT_EXTRACTION", patches }, () => {
       if (chrome.runtime.lastError) return;
     });
   }
