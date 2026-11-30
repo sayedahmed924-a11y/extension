@@ -1,6 +1,6 @@
 (function(root){"use strict";if(root.CUSemesterSequenceEngine)return;
-const REGISTRATION=/بدايه\\s*قيد|registration\\s*start|registration\\s*date/i;
-const CODE=/\\bcode\\b|كود|رمز/i;
+const REGISTRATION=/بدايه\s*قيد|registration\s*start|registration\s*date/i;
+const CODE=/\bcode\b|كود|رمز/i;
 function buildPlan(tables,helpers){
   const list=Array.from(tables||[]),getRows=helpers.getRows,getRowText=helpers.getRowText;
   const normalize=helpers.normalize,isCourseTable=helpers.isCourseTable;
