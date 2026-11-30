@@ -37,7 +37,7 @@ function buildPlan(tables,helpers){
   rows.push({row:anchor.row,semester:"",role:"registration-anchor",tableIndex:anchor.tableIndex});
   selected.forEach((entry,i)=>{
     entry.descriptor.rows.forEach((row,rowIndex)=>{
-      rows.push({row,semester:i===0?"first":"second",role:"course",tableIndex:entry.descriptor.index,stage:entry.stage,groupStartRow:entry.startRow});
+      rows.push({row,semester:i===0?"first":"second",role:"course",tableIndex:entry.descriptor.index,...(rowIndex===0?{stage:entry.stage}:{}),groupStartRow:entry.startRow});
     });
   });
   return {
