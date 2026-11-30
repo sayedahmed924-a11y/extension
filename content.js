@@ -1,3 +1,8 @@
+/* Copyright (c) 2026 Zaghloul Sayed Zaghloul Sayed. All rights reserved.
+ * Proprietary software. No copying, modification, redistribution, or
+ * commercial use without prior written permission. See LICENSE.
+ */
+
 /**
  * محرك الاستخراج فائق السرعة - كلية الهندسة جامعة القاهرة
  * يستخدم textContent لقراءة النوافذ حتى لو كانت مخفية (visibility: hidden)، ويفحص كافة الأطر دفعة واحدة
