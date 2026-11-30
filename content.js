@@ -91,7 +91,7 @@
 
       if (val && !p.arName) {
         if (id.includes("arname") || nameAttr.includes("arname") ||
-            labelTxt.includes("اسم باللغة العربية") || labelTxt.includes("الاسم باللغة العربية") || labelTxt.includes("شهادة الميلاد")) {
+            labelTxt.includes("اسم الطالب") || labelTxt.includes("اسم باللغة العربية") || labelTxt.includes("الاسم باللغة العربية") || labelTxt.includes("شهادة الميلاد")) {
           if (/[\u0600-\u06FF]{2,}/.test(val)) p.arName = val;
         }
       }
