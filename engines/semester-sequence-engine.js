@@ -35,7 +35,7 @@ function buildPlan(tables,helpers){
     // Keep course extraction possible, but do not fabricate first/second-semester labels.
     courseDescriptors.forEach(d=>d.rows.forEach(row=>rows.push({row,semester:"",role:"course",tableIndex:d.index})));
   }
-  return {rows,courseTables:selected.map(d=>d.table),anchor,verified,status,courseTableIndexes:selected.map(d=>d.index),candidateCourseTableIndexes:courseDescriptors.map(d=>d.index)};
+  return {rows,courseTables:(anchor?selected:courseDescriptors).map(d=>d.table),anchor,verified,status,courseTableIndexes:(anchor?selected:courseDescriptors).map(d=>d.index),candidateCourseTableIndexes:courseDescriptors.map(d=>d.index)};
 }
 function toTime(value){
   const s=String(value||"").trim(), iso=s.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
