@@ -234,7 +234,7 @@
           if (academicHint.type === "semester1") currentSemester = "first";
           if (academicHint.type === "semester2") currentSemester = "second";
         }
-        if (academicHint.type === "registrationDate" || /بداية\\s*قيد|تاريخ\\s*القيد|تاريخ\\s*التسجيل|registration\\s*date/i.test(textRow)) {
+        if (academicHint.type === "registrationDate" || /بداية\s*قيد|تاريخ\s*القيد|تاريخ\s*التسجيل|registration\s*date/i.test(textRow)) {
           const registrationDate = NLP.parseDate(textRow);
           if (registrationDate && curStage === "master" && !masterRegDate) masterRegDate = registrationDate;
           if (registrationDate && curStage === "phd") phdRegDate = registrationDate;
@@ -291,14 +291,14 @@
           // Deterministic fallback for shifted course columns; no AI classifier required.
           if (!code || !subject || !grade) {
             const values = Array.from(cells).map(cell => getText(cell));
-            const codeValue = values.find(value => /[\\u0600-\\u06FF]{2,}\\s*\\d{3}|[A-Z]{2,}\\s*\\d{3}/i.test(value));
+            const codeValue = values.find(value => /[\\u0600-\\u06FF]{2,}\s*\\d{3}|[A-Z]{2,}\s*\\d{3}/i.test(value));
             const gradeValue = values.find(value => /^(A\\+?|A-|B\\+?|B-|C\\+?|C-|D\\+?|D-|F|ممتاز|جيد جدا|جيد|مقبول|راسب|غ)$/i.test(value.trim()));
             const hoursValue = values.find(value => /^\\d{1,2}(?:\\.\\d{1,2})?$/.test(value.trim()) && Number(value) > 0 && Number(value) <= 60);
             if (!code && codeValue) code = codeValue;
             if (!grade && gradeValue) grade = gradeValue;
             if (hoursValue && (!hours || hours === "3.0")) hours = hoursValue;
             if (!subject) subject = values.find(value => value.length > 4 && value !== code && value !== grade &&
-              value !== hours && !/[\\u0600-\\u06FF]{2,}\\s*\\d{3}|[A-Z]{2,}\\s*\\d{3}/i.test(value)) || "";
+              value !== hours && !/[\\u0600-\\u06FF]{2,}\s*\\d{3}|[A-Z]{2,}\s*\\d{3}/i.test(value)) || "";
           }
 
           if (code && subject && !code.includes("كود") && hours !== "0.0" && hours !== "0" && grade !== "" && !grade.includes("معفى") && !grade.includes("UNKNOWN")) {
