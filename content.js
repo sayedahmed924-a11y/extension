@@ -436,7 +436,18 @@
     const univMatch = rawText.match(/(?:موافقة رئيس الجامعة|مجلس الجامعة)[^\d]*(\d{4}[\-\/\.]\d{1,2}[\-\/\.]\d{1,2}|\d{1,2}[\-\/\.]\d{1,2}[\-\/\.]\d{4})/);
     if (univMatch) univDate = NLP.parseDate(univMatch[0]);
 
-    // Approval dates are taken only from explicit deterministic labels above.
+    // AI fallback may complete approval dates only when deterministic parsing found none.
+    if (!facDate || !univDate) {
+      try {
+        rawText.split(/[\\r\\n]+/).forEach(line => {
+          const hint = classifyAcademic(line);
+          const parsed = NLP.parseDate(line);
+          if (!parsed) return;
+          if (!facDate && hint.type === "facultyApproval") facDate = parsed;
+          if (!univDate && hint.type === "universityApproval") univDate = parsed;
+        });
+      } catch (_) { /* continue with the fields already extracted */ }
+    }
 
     if (arThesis || enThesis || facDate || univDate) {
       patch.thesis = {};
