@@ -29,6 +29,8 @@
   };
 
   const classifyAcademic = (text, context) => {
+    const intelligent = window.CUIntelligentFieldEngine?.classify(text, context);
+    if (intelligent && intelligent.type) return intelligent;
     const ensemble = window.CUEnsembleEngine?.classify(text, context);
     if (ensemble && ensemble.type) return ensemble;
     return window.CUFieldNeural?.classifyAcademicText(text) || { type: "", confidence: 0 };
