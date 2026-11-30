@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feature/advanced-extraction-engines
+      - feature/maximum-data-extraction
   pull_request:
     branches:
       - main
@@ -17,3 +18,4 @@ jobs:
       - run: node tests/neural-engine.test.js
       - run: node tests/multi-engine.test.js
       - run: node tests/advanced-engines.test.js
+      - run: node tests/maximum-extraction.test.js
