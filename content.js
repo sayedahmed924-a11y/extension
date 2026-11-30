@@ -234,7 +234,7 @@
           if (academicHint.type === "semester1") currentSemester = "first";
           if (academicHint.type === "semester2") currentSemester = "second";
         }
-        if (academicHint.type === "registrationDate") {
+        if (academicHint.type === "registrationDate" || /بداية\\s*قيد|تاريخ\\s*القيد|تاريخ\\s*التسجيل|registration\\s*date/i.test(textRow)) {
           const registrationDate = NLP.parseDate(textRow);
           if (registrationDate && curStage === "master" && !masterRegDate) masterRegDate = registrationDate;
           if (registrationDate && curStage === "phd") phdRegDate = registrationDate;
