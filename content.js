@@ -35,12 +35,12 @@
     const rules = [
       ["phdHeader", /دكتوراه|تجزئة دكتوراه|doctor of philosophy|\\bphd\\b/],
       ["masterHeader", /ماجستير|درجة الماجستير|master of science|\\bmsc\\b/],
-      ["registrationDate", /بداية قيد|تاريخ القيد|تاريخ التسجيل|registration date/],
-      ["gpa", /المعدل التراكمي|المعدل التراكمى|\\bgpa\\b/],
-      ["columnCode", /كود المقرر|كود المادة|رمز المقرر|\\bcourse code\\b/],
-      ["columnSubject", /اسم المقرر|اسم المادة|المقرر الدراسي|\\bcourse (title|subject)\\b/],
-      ["columnHours", /الساعات المعتمدة|عدد الساعات|\\bcredit hours\\b/],
-      ["columnGrade", /التقدير|الدرجة|\\bgrade\\b|\\bmark\\b/],
+      ["registrationDate", /بدايه قيد|تاريخ القيد|تاريخ التسجيل|registration date/],
+      ["gpa", /المعدل التراكمي|المعدل التراكمى|المعدل التراكمى|\\bgpa\\b/],
+      ["columnCode", /كود المقرر|كود الماده|رمز المقرر|\\bcourse code\\b/],
+      ["columnSubject", /اسم المقرر|اسم الماده|المقرر الدراسي|\\bcourse (title|subject)\\b/],
+      ["columnHours", /الساعات المعتمده|عدد الساعات|\\bcredit hours\\b/],
+      ["columnGrade", /التقدير|الدرجه|\\bgrade\\b|\\bmark\\b/],
       ["semester1", /الترم الاول|الفصل الدراسي الاول|الفصل الاول|first semester/],
       ["semester2", /الترم الثاني|الفصل الدراسي الثاني|الفصل الثاني|second semester/]
     ];
