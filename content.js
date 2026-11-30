@@ -28,13 +28,9 @@
     }
   };
 
-  const classifyAcademic = (text, context) => {
-    const intelligent = window.CUIntelligentFieldEngine?.classify(text, context);
-    if (intelligent && intelligent.type) return intelligent;
-    const ensemble = window.CUEnsembleEngine?.classify(text, context);
-    if (ensemble && ensemble.type) return ensemble;
-    return window.CUFieldNeural?.classifyAcademicText(text) || { type: "", confidence: 0 };
-  };
+  // Core extraction is deterministic. Optional AI engines are advisory only and
+  // must never classify, accept, reject, overwrite, or remove extracted values.
+  const classifyAcademic = () => ({ type: "", confidence: 0 });
 
   // قراءة النص بغض النظر عن حالة الإظهار CSS visibility:hidden
   const getText = (el) => (el ? (el.textContent || "").replace(/\s+/g, " ").trim() : "");
@@ -121,32 +117,8 @@
       }
     });
 
-    // Neural semantic reranking: fills only fields that deterministic rules did not find.
-    // Low-confidence guesses are ignored; the existing extraction rules remain the fallback.
-    if (window.CUFieldNeural && allControls.length) {
-      try {
-        const neuralResult = window.CUFieldNeural.rank(allControls, getFieldLabelText);
-        const fields = neuralResult && neuralResult.fields ? neuralResult.fields : {};
-        if (!p.arName && fields.arName && fields.arName.confidence >= 0.50 &&
-            /[\u0600-\u06FF]{2,}/.test(fields.arName.value)) {
-          p.arName = fields.arName.value;
-        }
-        if (!p.enName && fields.enName && fields.enName.confidence >= 0.50 &&
-            /^[A-Za-z\s.\-']{3,}$/.test(fields.enName.value)) {
-          p.enName = fields.enName.value;
-        }
-        if (!p.nationalId && fields.nationalId && fields.nationalId.confidence >= 0.50) {
-          const neuralId = fields.nationalId.value.match(/[23]\d{13}/);
-          if (neuralId) p.nationalId = neuralId[0];
-        }
-        if (!p.birthCountry && fields.birthCountry && fields.birthCountry.confidence >= 0.50 &&
-            fields.birthCountry.value.length < 90) {
-          p.birthCountry = fields.birthCountry.value;
-        }
-      } catch (neuralError) {
-        // Extraction must continue normally if the optional neural engine fails.
-      }
-    }
+    // Optional neural suggestions are deliberately not applied to core fields.
+    // This preserves identical deterministic output when AI engines are absent.
 
     if (!p.arName) {
       const m = pageText.match(/(?:اسم الطالب|الاسم)\s*[:]\s*([^\r\n\t,–\-]+?)(?=\s*(?:فصل الالتحاق|الجنسية|الرقم|تاريخ|بداية قيد|$))/);
@@ -296,8 +268,7 @@
         // رؤوس الأعمدة
         if ((textRow.includes("كود") && (textRow.includes("مقرر") || textRow.includes("المادة"))) || Array.from(r.querySelectorAll("td, th")).some(cell => ["columnCode","columnSubject","columnHours","columnGrade"].includes(classifyAcademic(getText(cell), { tag: "th" }).type))) {
           const headerCells = Array.from(r.querySelectorAll("td, th"));
-          const smartHeaderMap = window.CUTableIntelligence?.mapHeaders(headerCells, classifyAcademic);
-          if (smartHeaderMap && Object.keys(smartHeaderMap).length) Object.assign(colMap, smartHeaderMap);
+          // Header mapping below is deterministic and remains authoritative.
           const ths = headerCells.map(c => NLP.normalize(getText(c)));
           ths.forEach((colTitle, idx) => {
             const columnHint = classifyAcademic(getText(headerCells[idx]), { tag: "th" }).type;
@@ -317,19 +288,17 @@
           let hours = getText(cells[colMap.hours]) || "3.0";
           let grade = getText(cells[colMap.grade]);
 
-          // If the neural classifier recognizes a course row, recover shifted columns conservatively.
-          if (academicHint.type === "courseRow" && (!code || !subject || !grade)) {
+          // Deterministic fallback for shifted course columns; no AI classifier required.
+          if (!code || !subject || !grade) {
             const values = Array.from(cells).map(cell => getText(cell));
-            const codeValue = values.find(value => /[\u0600-\u06FF]{2,}\s*\d{3}|[A-Z]{2,}\s*\d{3}/i.test(value));
-            const gradeValue = values.find(value => /^(A\+?|A-|B\+?|B-|C\+?|C-|D\+?|D-|F|ممتاز|جيد جدا|جيد|مقبول|راسب|غ)$/i.test(value.trim()));
-            const hoursValue = values.find(value => /^\d{1,2}(?:\.\d{1,2})?$/.test(value.trim()) && Number(value) > 0 && Number(value) <= 60);
+            const codeValue = values.find(value => /[\\u0600-\\u06FF]{2,}\\s*\\d{3}|[A-Z]{2,}\\s*\\d{3}/i.test(value));
+            const gradeValue = values.find(value => /^(A\\+?|A-|B\\+?|B-|C\\+?|C-|D\\+?|D-|F|ممتاز|جيد جدا|جيد|مقبول|راسب|غ)$/i.test(value.trim()));
+            const hoursValue = values.find(value => /^\\d{1,2}(?:\\.\\d{1,2})?$/.test(value.trim()) && Number(value) > 0 && Number(value) <= 60);
             if (!code && codeValue) code = codeValue;
             if (!grade && gradeValue) grade = gradeValue;
             if (hoursValue && (!hours || hours === "3.0")) hours = hoursValue;
-            if (!subject) {
-              subject = values.find(value => value.length > 4 && value !== code && value !== grade &&
-                value !== hours && !/[\u0600-\u06FF]{2,}\s*\d{3}|[A-Z]{2,}\s*\d{3}/i.test(value)) || "";
-            }
+            if (!subject) subject = values.find(value => value.length > 4 && value !== code && value !== grade &&
+              value !== hours && !/[\\u0600-\\u06FF]{2,}\\s*\\d{3}|[A-Z]{2,}\\s*\\d{3}/i.test(value)) || "";
           }
 
           if (code && subject && !code.includes("كود") && hours !== "0.0" && hours !== "0" && grade !== "" && !grade.includes("معفى") && !grade.includes("UNKNOWN")) {
@@ -418,16 +387,7 @@
     const univMatch = rawText.match(/(?:موافقة رئيس الجامعة|مجلس الجامعة)[^\d]*(\d{4}[\-\/\.]\d{1,2}[\-\/\.]\d{1,2}|\d{1,2}[\-\/\.]\d{1,2}[\-\/\.]\d{4})/);
     if (univMatch) univDate = NLP.parseDate(univMatch[0]);
 
-    // Neural fallback for differently worded approval lines and Arabic-Indic dates.
-    if (!facDate || !univDate) {
-      rawText.split(/[\r\n]+/).forEach(line => {
-        const hint = window.CUFieldNeural?.classifyAcademicText(line);
-        const parsed = NLP.parseDate(line);
-        if (!parsed || !hint) return;
-        if (!facDate && hint.type === "facultyApproval") facDate = parsed;
-        if (!univDate && hint.type === "universityApproval") univDate = parsed;
-      });
-    }
+    // Approval dates are taken only from explicit deterministic labels above.
 
     if (arThesis || enThesis || facDate || univDate) {
       patch.thesis = {};
@@ -438,19 +398,7 @@
       hasNewData = true;
     }
 
-    // Final field-level validation: reject malformed values; never manufacture replacements.
-    if (patch.personal && window.CUFieldValidation) {
-      for (const key of ["arName", "enName", "nationalId", "birthCountry"]) {
-        if (patch.personal[key] !== undefined) {
-          const checked = window.CUFieldValidation.validate(key, patch.personal[key]);
-          if (!checked.valid) delete patch.personal[key];
-          else patch.personal[key] = checked.normalized || patch.personal[key];
-        }
-      }
-      if (!patch.personal.arName) delete patch.studentName;
-      if (!patch.personal.enName) delete patch.studentNameEn;
-      if (!Object.keys(patch.personal).length) delete patch.personal;
-    }
+    // AI validation is advisory-only: never delete or rewrite a source value.
     return hasNewData && Object.keys(patch).length ? patch : null;
   }
 
