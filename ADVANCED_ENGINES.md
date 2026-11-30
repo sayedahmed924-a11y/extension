@@ -1,4 +1,4 @@
-# المحركات المتقدمة للاستخراج – الإصدار 46.0
+# منظومة الاستخراج الموسعة – الإصدار 47.0
 
 ## المحركات المفعلة
 - **Layout engine** (`layout-engine.js`): يعيد بناء أعمدة جداول المقررات من الرؤوس والصفوف.
@@ -7,6 +7,13 @@
 - **Normalization engine** (`normalization-engine.js`): يوحد الأرقام والتواريخ ويقدم تحويلات لأسماء دول معروفة إلى الإنجليزية.
 - **Frame merge engine** (`frame-merge-engine.js`): لا يجمع إطارات إلا عند وجود رقم قومي أو رقم جواز أو كود طالب؛ لا يعتمد على الاسم وحده.
 - **Advanced orchestrator** (`advanced-engines.js`): يربط تدقيق التخطيط والاكتمال بسجل التدقيق في `content.js`.
+
+- **Deep DOM engine** (`deep-dom-engine.js`): يجمع العناصر والجداول والحقول داخل DOM وShadow DOM المفتوح وslot elements، دون محاولة الوصول إلى Shadow DOM المغلق.
+- **API capture engine** (`api-capture-main.js`): يرصد استجابات Fetch/XHR المستقبلية من نفس نطاق الصفحة ويحفظ JSON/text المحدود محلياً. لا يلتقط ما سبق تثبيته أو استجابات cross-origin، ولا يجمع حقول كلمات المرور والرموز الحساسة.
+- **Virtual grid engine** (`virtual-grid-engine.js`): يرصد صفوف ARIA الظاهرة ويقارنها بالعدد المعلن، ويحدد نقص الصفوف الافتراضية دون تمرير تلقائي.
+- **Pagination engine** (`pagination-engine.js`): يكتشف روابط وأزرار الصفحة التالية دون الضغط عليها.
+- **Multi-state engine** (`multistate-engine.js`): يسجل التبويبات واللوحات المخفية الموجودة في DOM دون تفعيلها.
+- **Integrity engine** (`integrity-engine.js`): ينتج حالة checked/review/partial مع أسباب النقص المرصود.
 
 ## المحركات المستبعدة
 تم حذف محرك OCR ومحرك PDF وملفاتهما من هذا الفرع، وإزالة تحميلهما من `manifest.json`. لا توجد اعتماديات Tesseract.js أو PDF.js في الإضافة.
@@ -22,3 +29,6 @@ node tests/multi-engine.test.js
 node tests/advanced-engines.test.js
 ```
 الاختبارات اصطناعية، ولا تغني عن اختبار صفحات الجامعة الفعلية.
+
+## حدود الالتقاط
+التقاط Fetch/XHR يبدأ بعد تحميل سكربت MAIN world؛ لذلك لا يرى الطلبات السابقة للتثبيت ولا يقرأ استجابات cross-origin بشكل مضمون. الجداول الافتراضية قد تعرض نافذة من الصفوف فقط، والصفحات المتعددة يتم اكتشافها دون التنقل بينها تلقائياً. تحفظ استجابات API المحدودة في IndexedDB المحلي وقد تحتوي بيانات طلاب؛ لا تشارك قاعدة الأدلة دون مراجعة.
