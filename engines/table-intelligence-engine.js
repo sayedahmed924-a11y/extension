@@ -1,0 +1,5 @@
+(function(root){"use strict";if(root.CUTableIntelligence)return;
+function mapHeaders(cells,classify){const map={};Array.from(cells||[]).forEach((cell,index)=>{const text=typeof cell==="string"?cell:(cell.textContent||"");const hint=classify?classify(text,{tag:"th"}):{type:""};const type=hint.type;if(type==="columnCode")map.code=index;else if(type==="columnSubject")map.subject=index;else if(type==="columnHours")map.hours=index;else if(type==="columnGrade")map.grade=index;});return map;}
+function readRow(cells,map){const values=Array.from(cells||[]).map(c=>String(typeof c==="string"?c:(c.textContent||"")).replace(/\s+/g," ").trim());const out={};for(const k of ["code","subject","hours","grade"])if(Number.isInteger(map&&map[k])&&values[map[k]]!==undefined)out[k]=values[map[k]];return out;}
+root.CUTableIntelligence=Object.freeze({mapHeaders,readRow,version:"1.0.0"});
+})(typeof window!=="undefined"?window:globalThis);
