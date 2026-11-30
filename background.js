@@ -1,75 +1,30 @@
 "use strict";
 importScripts("reconcile-engine.js");
-
 let commitQueue = Promise.resolve();
-
-function openEvidenceDb() {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open("CUAcademicEvidence", 3);
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains("snapshots")) db.createObjectStore("snapshots", { keyPath: "key" });
-      const apiStore = db.objectStoreNames.contains("apiResponses") ? request.transaction.objectStore("apiResponses") : db.createObjectStore("apiResponses", { keyPath: "key" });
-      if (!apiStore.indexNames.contains("capturedAt")) apiStore.createIndex("capturedAt", "capturedAt");
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
+const PERSONAL_FIELDS = new Set(["arName","enName","nationalId","birthCountry","dob"]);
+const TOP_FIELDS = new Set(["studentName","studentNameEn","hasTranscript","masterCourses","phdCourses","masterGpa","phdGpa","masterRegDate","phdRegDate","department","detectedLatestStage","thesis","personal"]);
+const THESIS_FIELDS = new Set(["arThesis","enThesis","facultyApprovalDate","universityApprovalDate"]);
+const COURSE_FIELDS = new Set(["code","subject","hours","grade","semester"]);
+function pick(source, allowed) {
+  const out = {};
+  if (!source || typeof source !== "object" || Array.isArray(source)) return out;
+  for (const key of allowed) if (source[key] !== undefined && source[key] !== null && source[key] !== "") out[key] = source[key];
+  return out;
 }
-
-async function saveSnapshots(snapshots) {
-  if (!snapshots || !snapshots.length) return 0;
-  const db = await openEvidenceDb();
-  await new Promise((resolve, reject) => {
-    const tx = db.transaction("snapshots", "readwrite");
-    const store = tx.objectStore("snapshots");
-    snapshots.forEach((snapshot, index) => {
-      const key = (snapshot.url || "unknown") + "#" + (snapshot.frameKey || "frame-" + index);
-      store.put({ ...snapshot, key, savedAt: new Date().toISOString() });
-    });
-    tx.oncomplete = resolve;
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error || new Error("Evidence transaction aborted"));
-  });
-  db.close();
-  return snapshots.length;
+function sanitizePatch(input) {
+  const patch = pick(input, TOP_FIELDS);
+  if (input.personal) patch.personal = pick(input.personal, PERSONAL_FIELDS);
+  if (input.thesis) patch.thesis = pick(input.thesis, THESIS_FIELDS);
+  for (const key of ["masterCourses","phdCourses"]) if (Array.isArray(input[key])) patch[key] = input[key].filter(row => row && typeof row === "object").map(row => pick(row, COURSE_FIELDS));
+  return patch;
 }
-
-async function saveApiResponses(items) {
-  const safe = (items || []).filter(x => x && typeof x.url === "string" && typeof x.body === "string" && x.body.length <= 200000).slice(-30);
-  if (!safe.length) return 0;
-  const db = await openEvidenceDb();
-  await new Promise((resolve, reject) => {
-    const tx = db.transaction("apiResponses", "readwrite");
-    const store = tx.objectStore("apiResponses");
-    safe.forEach((item, index) => store.put({ ...item, key: item.url + "#" + (item.capturedAt || Date.now()) + "#" + index, capturedAt: item.capturedAt || new Date().toISOString(), savedAt: new Date().toISOString() }));
-    const countRequest = store.count();
-    countRequest.onsuccess = () => {
-      let excess = Math.max(0, countRequest.result - 500);
-      if (!excess) return;
-      const cursorRequest = store.index("capturedAt").openCursor();
-      cursorRequest.onsuccess = () => {
-        const cursor = cursorRequest.result;
-        if (!cursor || !excess) return;
-        cursor.delete();
-        excess--;
-        cursor.continue();
-      };
-    };
-    tx.oncomplete = resolve;
-    tx.onerror = () => reject(tx.error);
-    tx.onabort = () => reject(tx.error || new Error("API evidence transaction aborted"));
-  });
-  db.close();
-  return safe.length;
-}
-
 async function commitExtraction(request) {
+  const patches = (request.patches || []).map(sanitizePatch).filter(p => Object.keys(p).length);
+  if (!patches.length) return {status:"empty",patches:0};
   const state = await chrome.storage.local.get(["cuStudentRecord"]);
   let record = state.cuStudentRecord || {};
-  for (const patch of request.patches || []) {
-    const sameId = patch.personal?.nationalId && record.personal?.nationalId &&
-      patch.personal.nationalId === record.personal.nationalId;
+  for (const patch of patches) {
+    const sameId = patch.personal?.nationalId && record.personal?.nationalId && patch.personal.nationalId === record.personal.nationalId;
     const differentId = patch.personal?.nationalId && record.personal?.nationalId && !sameId;
     const clean = value => String(value || "").toLowerCase().replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/\s+/g,"");
     const newName = clean(patch.studentName), oldName = clean(record.studentName);
@@ -77,18 +32,13 @@ async function commitExtraction(request) {
     if (differentId || differentName) record = {};
     record = self.CUReconcileEngine.mergeRecord(record, patch);
   }
-  await chrome.storage.local.set({ cuStudentRecord: record });
-  const savedEvidence = await saveSnapshots(request.snapshots || []);
-  const savedApiResponses = await saveApiResponses(request.apiResponses || []);
-  return { status: "success", patches: (request.patches || []).length, snapshots: savedEvidence, apiResponses: savedApiResponses };
+  await chrome.storage.local.set({cuStudentRecord:record});
+  return {status:"success",patches:patches.length};
 }
-
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (!request || request.action !== "CU_COMMIT_EXTRACTION") return false;
   const job = commitQueue.catch(() => {}).then(() => commitExtraction(request));
   commitQueue = job.catch(() => {});
-  job.then(sendResponse, error => {
-    sendResponse({ status: "error", message: String(error && error.message || error) });
-  });
+  job.then(sendResponse, error => sendResponse({status:"error",message:String(error && error.message || error)}));
   return true;
 });
