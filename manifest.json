@@ -50,5 +50,6 @@
   },
   "background": {
     "service_worker": "background.js"
-  }
+  },
+  "author": "Zaghloul Sayed Zaghloul Sayed"
 }
