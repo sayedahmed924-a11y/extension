@@ -227,6 +227,7 @@
       for (let i = 0; i < rows.length; i++) {
         const rowEntry = rows[i];
         const r = rowEntry.row;
+        if (rowEntry.stage === "master" || rowEntry.stage === "phd") curStage = rowEntry.stage;
         if (rowEntry.semester) currentSemester = rowEntry.semester;
         const textRow = getRowText(r);
         const normRow = NLP.normalize(textRow);
