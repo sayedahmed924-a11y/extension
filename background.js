@@ -5,11 +5,12 @@ let commitQueue = Promise.resolve();
 
 function openEvidenceDb() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open("CUAcademicEvidence", 2);
+    const request = indexedDB.open("CUAcademicEvidence", 3);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains("snapshots")) db.createObjectStore("snapshots", { keyPath: "key" });
-      if (!db.objectStoreNames.contains("apiResponses")) db.createObjectStore("apiResponses", { keyPath: "key" });
+      const apiStore = db.objectStoreNames.contains("apiResponses") ? request.transaction.objectStore("apiResponses") : db.createObjectStore("apiResponses", { keyPath: "key" });
+      if (!apiStore.indexNames.contains("capturedAt")) apiStore.createIndex("capturedAt", "capturedAt");
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -41,7 +42,20 @@ async function saveApiResponses(items) {
   await new Promise((resolve, reject) => {
     const tx = db.transaction("apiResponses", "readwrite");
     const store = tx.objectStore("apiResponses");
-    safe.forEach((item, index) => store.put({ ...item, key: item.url + "#" + (item.capturedAt || Date.now()) + "#" + index, savedAt: new Date().toISOString() }));
+    safe.forEach((item, index) => store.put({ ...item, key: item.url + "#" + (item.capturedAt || Date.now()) + "#" + index, capturedAt: item.capturedAt || new Date().toISOString(), savedAt: new Date().toISOString() }));
+    const countRequest = store.count();
+    countRequest.onsuccess = () => {
+      let excess = Math.max(0, countRequest.result - 500);
+      if (!excess) return;
+      const cursorRequest = store.index("capturedAt").openCursor();
+      cursorRequest.onsuccess = () => {
+        const cursor = cursorRequest.result;
+        if (!cursor || !excess) return;
+        cursor.delete();
+        excess--;
+        cursor.continue();
+      };
+    };
     tx.oncomplete = resolve;
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error || new Error("API evidence transaction aborted"));
