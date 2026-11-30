@@ -5,10 +5,11 @@ let commitQueue = Promise.resolve();
 
 function openEvidenceDb() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open("CUAcademicEvidence", 1);
+    const request = indexedDB.open("CUAcademicEvidence", 2);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains("snapshots")) db.createObjectStore("snapshots", { keyPath: "key" });
+      if (!db.objectStoreNames.contains("apiResponses")) db.createObjectStore("apiResponses", { keyPath: "key" });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -33,6 +34,22 @@ async function saveSnapshots(snapshots) {
   return snapshots.length;
 }
 
+async function saveApiResponses(items) {
+  const safe = (items || []).filter(x => x && typeof x.url === "string" && typeof x.body === "string" && x.body.length <= 200000).slice(-30);
+  if (!safe.length) return 0;
+  const db = await openEvidenceDb();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction("apiResponses", "readwrite");
+    const store = tx.objectStore("apiResponses");
+    safe.forEach((item, index) => store.put({ ...item, key: item.url + "#" + (item.capturedAt || Date.now()) + "#" + index, savedAt: new Date().toISOString() }));
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error("API evidence transaction aborted"));
+  });
+  db.close();
+  return safe.length;
+}
+
 async function commitExtraction(request) {
   const state = await chrome.storage.local.get(["cuStudentRecord"]);
   let record = state.cuStudentRecord || {};
@@ -48,7 +65,8 @@ async function commitExtraction(request) {
   }
   await chrome.storage.local.set({ cuStudentRecord: record });
   const savedEvidence = await saveSnapshots(request.snapshots || []);
-  return { status: "success", patches: (request.patches || []).length, snapshots: savedEvidence };
+  const savedApiResponses = await saveApiResponses(request.apiResponses || []);
+  return { status: "success", patches: (request.patches || []).length, snapshots: savedEvidence, apiResponses: savedApiResponses };
 }
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
