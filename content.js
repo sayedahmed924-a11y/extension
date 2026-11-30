@@ -168,7 +168,7 @@
       p.dob = `${d} / ${m} / ${y}`;
     }
 
-    if (p.arName || p.enName || p.nationalId || p.birthCountry) {
+    if (p.arName || p.enName || p.nationalId || p.birthCountry || p.dob) {
       patch.personal = p;
       if (p.arName) patch.studentName = p.arName;
       if (p.enName) patch.studentNameEn = p.enName;
