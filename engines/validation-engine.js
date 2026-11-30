@@ -1,0 +1,5 @@
+(function(root){"use strict";if(root.CUFieldValidation)return;
+const digits=v=>root.CUNormalizationEngine?root.CUNormalizationEngine.normalizeDigits(v):String(v??"");
+function validate(field,value){const v=String(value??"").trim();if(!v)return {valid:false,reason:"empty"};if(field==="nationalId"){const d=digits(v).replace(/\s/g,"");return {valid:/^[23]\d{13}$/.test(d),normalized:/^[23]\d{13}$/.test(d)?d:"",reason:"egyptian-national-id"};}if(field==="arName")return {valid:/[\u0600-\u06ff]{2,}/.test(v)&&v.length<=160,normalized:v,reason:"arabic-name"};if(field==="enName")return {valid:/^[A-Za-z][A-Za-z .'-]{1,158}$/.test(v),normalized:v,reason:"english-name"};if(field==="birthCountry")return {valid:v.length<=90&&!/^(اختر|select|--)/i.test(v),normalized:v,reason:"country-label"};if(field==="gpa"){const m=digits(v).match(/\d+(?:\.\d+)?/);return {valid:!!m&&Number(m[0])>=0&&Number(m[0])<=4,normalized:m?m[0]:"",reason:"gpa-range"};}return {valid:v.length<=600,normalized:v,reason:"bounded-text"};}
+root.CUFieldValidation=Object.freeze({validate,version:"1.0.0"});
+})(typeof window!=="undefined"?window:globalThis);
