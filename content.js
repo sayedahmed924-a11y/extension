@@ -28,9 +28,40 @@
     }
   };
 
-  // Core extraction is deterministic. Optional AI engines are advisory only and
-  // must never classify, accept, reject, overwrite, or remove extracted values.
-  const classifyAcademic = () => ({ type: "", confidence: 0 });
+  // Deterministic rules always get first chance. AI engines are consulted only
+  // when the core rules cannot identify the text (fallback completion).
+  const classifyAcademic = (text, context) => {
+    const s = NLP.normalize(text);
+    const rules = [
+      ["phdHeader", /دكتوراه|تجزئة دكتوراه|doctor of philosophy|\\bphd\\b/],
+      ["masterHeader", /ماجستير|درجة الماجستير|master of science|\\bmsc\\b/],
+      ["registrationDate", /بداية قيد|تاريخ القيد|تاريخ التسجيل|registration date/],
+      ["gpa", /المعدل التراكمي|المعدل التراكمى|\\bgpa\\b/],
+      ["columnCode", /كود المقرر|كود المادة|رمز المقرر|\\bcourse code\\b/],
+      ["columnSubject", /اسم المقرر|اسم المادة|المقرر الدراسي|\\bcourse (title|subject)\\b/],
+      ["columnHours", /الساعات المعتمدة|عدد الساعات|\\bcredit hours\\b/],
+      ["columnGrade", /التقدير|الدرجة|\\bgrade\\b|\\bmark\\b/],
+      ["semester1", /الترم الاول|الفصل الدراسي الاول|الفصل الاول|first semester/],
+      ["semester2", /الترم الثاني|الفصل الدراسي الثاني|الفصل الثاني|second semester/]
+    ];
+    for (const [type, pattern] of rules) {
+      if (pattern.test(s)) return { type, confidence: 1, source: "core-rules" };
+    }
+    // AI fallback order: ensemble/semantic first, then local neural classifier.
+    try {
+      const smart = window.CUIntelligentFieldEngine?.classify(text, context);
+      if (smart?.type && smart.confidence >= 0.55) return { ...smart, source: "ai-fallback" };
+    } catch (_) {}
+    try {
+      const ensemble = window.CUEnsembleEngine?.classify(text, context);
+      if (ensemble?.type && ensemble.confidence >= 0.60) return { ...ensemble, source: "ai-fallback" };
+    } catch (_) {}
+    try {
+      const neural = window.CUFieldNeural?.classifyAcademicText(text);
+      if (neural?.type && neural.confidence >= 0.65) return { ...neural, source: "ai-fallback" };
+    } catch (_) {}
+    return { type: "", confidence: 0 };
+  };
 
   // قراءة النص بغض النظر عن حالة الإظهار CSS visibility:hidden
   const getText = (el) => (el ? (el.textContent || "").replace(/\s+/g, " ").trim() : "");
@@ -117,8 +148,20 @@
       }
     });
 
-    // Optional neural suggestions are deliberately not applied to core fields.
-    // This preserves identical deterministic output when AI engines are absent.
+    // Fallback completion: use AI only for fields that deterministic extraction left empty.
+    if (window.CUFieldNeural && allControls.length) {
+      try {
+        const result = window.CUFieldNeural.rank(allControls, getFieldLabelText);
+        const fields = result?.fields || {};
+        if (!p.arName && fields.arName?.confidence >= 0.65 && /[\\u0600-\\u06FF]{2,}/.test(fields.arName.value || "")) p.arName = fields.arName.value;
+        if (!p.enName && fields.enName?.confidence >= 0.65 && /^[A-Za-z\\s.\\-']{3,}$/.test(fields.enName.value || "")) p.enName = fields.enName.value;
+        if (!p.nationalId && fields.nationalId?.confidence >= 0.70) {
+          const match = normalizeDigits(fields.nationalId.value).match(/[23]\\d{13}/);
+          if (match) p.nationalId = match[0];
+        }
+        if (!p.birthCountry && fields.birthCountry?.confidence >= 0.70 && fields.birthCountry.value?.length <= 90) p.birthCountry = fields.birthCountry.value;
+      } catch (_) { /* optional fallback must never interrupt core extraction */ }
+    }
 
     if (!p.arName) {
       const m = pageText.match(/(?:اسم الطالب|الاسم)\s*[:]\s*([^\r\n\t,–\-]+?)(?=\s*(?:فصل الالتحاق|الجنسية|الرقم|تاريخ|بداية قيد|$))/);
@@ -268,7 +311,13 @@
         // رؤوس الأعمدة
         if ((textRow.includes("كود") && (textRow.includes("مقرر") || textRow.includes("المادة"))) || Array.from(r.querySelectorAll("td, th")).some(cell => ["columnCode","columnSubject","columnHours","columnGrade"].includes(classifyAcademic(getText(cell), { tag: "th" }).type))) {
           const headerCells = Array.from(r.querySelectorAll("td, th"));
-          // Header mapping below is deterministic and remains authoritative.
+          // AI table mapping fills only columns the deterministic header parser did not identify.
+          try {
+            const suggested = window.CUTableIntelligence?.mapHeaders(headerCells, classifyAcademic);
+            if (suggested) for (const key of ["code", "subject", "hours", "grade"]) {
+              if (!Number.isInteger(colMap[key]) && Number.isInteger(suggested[key])) colMap[key] = suggested[key];
+            }
+          } catch (_) { /* keep deterministic column mapping */ }
           const ths = headerCells.map(c => NLP.normalize(getText(c)));
           ths.forEach((colTitle, idx) => {
             const columnHint = classifyAcademic(getText(headerCells[idx]), { tag: "th" }).type;
@@ -398,7 +447,8 @@
       hasNewData = true;
     }
 
-    // AI validation is advisory-only: never delete or rewrite a source value.
+    // Validation is advisory-only. Keep every value accepted by core or fallback;
+    // malformed suggestions are not promoted, and no existing value is deleted.
     return hasNewData && Object.keys(patch).length ? patch : null;
   }
 
