@@ -3,7 +3,8 @@ on:
   push:
     branches:
       - feature/advanced-extraction-engines
-      - feature/maximum-data-extraction\n      - feature/safe-auxiliary-engines
+      - feature/maximum-data-extraction
+      - feature/safe-auxiliary-engines
   pull_request:
     branches:
       - main
@@ -18,4 +19,6 @@ jobs:
       - run: node tests/neural-engine.test.js
       - run: node tests/multi-engine.test.js
       - run: node tests/advanced-engines.test.js
-      - run: node tests/maximum-extraction.test.js\n      - run: node tests/semester-sequence-engine.test.js\n      - run: node tests/auxiliary-isolation.test.js
+      - run: node tests/maximum-extraction.test.js
+      - run: node tests/semester-sequence-engine.test.js
+      - run: node tests/auxiliary-isolation.test.js
