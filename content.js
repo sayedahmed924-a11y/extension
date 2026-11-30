@@ -67,7 +67,7 @@
         const t = el.childElementCount ? "" : getText(el);
         return t && /اسم الطالب|الاسم باللغة|اسم باللغة|الرقم القومي|دولة محافظة الميلاد|موضوع البحث|موضوع الرسالة|عنوان الرسالة|thesis title|research title|موافقة مجلس الكلية|موافقة رئيس الجامعة|مجلس الجامعة|بداية قيد/i.test(t);
       }).map(getText).filter(Boolean);
-    const pageText = relevantTextNodes.join(" ").replace(/\\s+/g, " ");
+    const pageText = relevantTextNodes.join(" ").replace(/\s+/g, " ");
     if (pageText.length < 15) return null;
 
     let patch = {};
@@ -407,7 +407,7 @@
       }
     });
 
-    const rawText = relevantTextNodes.join("\\n");
+    const rawText = relevantTextNodes.join("\n");
     if (!arThesis) {
       const arBlock = rawText.match(/(?:موضوع البحث|موضوع الرسالة|عنوان الرسالة)(?:\s*باللغة العربية)?\s*[:\-]*([\s\S]{10,500}?)(?=(?:موضوع البحث باللغة|عنوان البحث باللغة|Thesis Title|أعضاء لجنة|تشكيل لجنة|لجنة الحكم|المشرفون|تاريخ|موافقة|$))/i);
       if (arBlock && arBlock[1]) {
