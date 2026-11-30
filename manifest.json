@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "نظام استخراج وطباعة شهادات الدراسات العليا الذكي",
-  "version": "49.0",
+  "version": "50.0",
   "description": "استخراج الحقول الأكاديمية المطلوبة فقط دون حفظ لقطات عامة أو استجابات الشبكة",
   "permissions": [
     "storage",
@@ -26,6 +26,7 @@
         "engines/table-intelligence-engine.js",
         "engines/validation-engine.js",
         "engines/intelligent-ensemble-engine.js",
+        "engines/semester-sequence-engine.js",
         "content.js"
       ],
       "run_at": "document_idle",
