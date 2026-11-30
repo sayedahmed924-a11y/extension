@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "نظام استخراج وطباعة شهادات الدراسات العليا الذكي",
-  "version": "47.0",
-  "description": "منظومة متعددة المحركات لاستخراج وتدقيق بيانات الشهادات الأكاديمية",
+  "version": "48.0",
+  "description": "استخراج الحقول الأكاديمية المطلوبة فقط دون حفظ لقطات عامة أو استجابات الشبكة",
   "permissions": [
     "storage",
     "activeTab",
@@ -10,8 +10,7 @@
   ],
   "host_permissions": [
     "*://*.cu.edu.eg/*",
-    "*://gchreg.eng.cu.edu.eg/*",
-    "<all_urls>"
+    "*://gchreg.eng.cu.edu.eg/*"
   ],
   "content_scripts": [
     {
@@ -22,34 +21,10 @@
       "js": [
         "neural-engine.js",
         "ensemble-engine.js",
-        "capture-engine.js",
-        "layout-engine.js",
-        "completeness-engine.js",
-        "dedup-engine.js",
-        "normalization-engine.js",
-        "frame-merge-engine.js",
-        "deep-dom-engine.js",
-        "virtual-grid-engine.js",
-        "pagination-engine.js",
-        "multistate-engine.js",
-        "integrity-engine.js",
-        "advanced-engines.js",
         "content.js"
       ],
       "run_at": "document_idle",
       "all_frames": true
-    },
-    {
-      "matches": [
-        "*://*.cu.edu.eg/*",
-        "*://gchreg.eng.cu.edu.eg/*"
-      ],
-      "js": [
-        "api-capture-main.js"
-      ],
-      "run_at": "document_start",
-      "all_frames": true,
-      "world": "MAIN"
     }
   ],
   "web_accessible_resources": [
