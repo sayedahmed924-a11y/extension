@@ -33,7 +33,8 @@
         "bylaws.json"
       ],
       "matches": [
-        "<all_urls>"
+        "*://*.cu.edu.eg/*",
+        "*://gchreg.eng.cu.edu.eg/*"
       ]
     }
   ],
