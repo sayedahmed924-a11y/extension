@@ -6,7 +6,7 @@ function buildPlan(tables,helpers){
   const markers=[];
   for(const d of descriptors)for(let rowIndex=0;rowIndex<d.rows.length;rowIndex++){
     const text=getRowText(d.rows[rowIndex]), n=normalize(text);
-    if(/بدايه\s*قيد|بداية\s*قيد|تاريخ\s*القيد|registration\s*start|registration\s*date/i.test(n)){
+    if(/بدايه\s*القيد|بدايه\s*قيد|بداية\s*القيد|بداية\s*قيد|تاريخ\s*القيد|registration\s*start|registration\s*date/i.test(n)){
       const dateText=parseDate(text);
       markers.push({tableIndex:d.index,rowIndex,dateText,ordinal:markers.length});
     }
