@@ -215,7 +215,7 @@
       let detectedDept = "";
       let currentSemester = "";
 
-      const normCourseCode = (c) => NLP.normalize(c).replace(/\\s+/g, "");
+      const normCourseCode = (c) => NLP.normalize(c).replace(/\s+/g, "");
       const failingGrades = new Set(["F", "FA", "W", "I", "UW", "NP", "غ", "راسب"]);
 
       let colMap = { code: 3, subject: 2, hours: 1, grade: 0 };
