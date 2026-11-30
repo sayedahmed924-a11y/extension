@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "نظام استخراج وطباعة شهادات الدراسات العليا الذكي",
-  "version": "45.0",
+  "version": "46.0",
   "description": "منظومة متعددة المحركات لاستخراج وتدقيق بيانات الشهادات الأكاديمية",
   "permissions": [
     "storage",
@@ -23,8 +23,6 @@
         "neural-engine.js",
         "ensemble-engine.js",
         "capture-engine.js",
-        "ocr-engine.js",
-        "pdf-engine.js",
         "layout-engine.js",
         "completeness-engine.js",
         "dedup-engine.js",
