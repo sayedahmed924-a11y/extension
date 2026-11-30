@@ -181,8 +181,9 @@
     // جمع جداول كشف الدرجات الفعلية فقط، مع استبعاد الجداول الحاوية.
     // تُعكس أولوية ربط الجداول بعلامات «بداية قيد»، بينما يظل ترتيب الصفوف
     // داخل كل جدول كما هو دون عكس المواد نفسها.
-    const allLeafTables = Array.from(doc.querySelectorAll("table")).filter(t => !t.querySelector("table"));
+    const allTables = Array.from(doc.querySelectorAll("table"));
     const isCourseTable = (tbl, tableRows) => {
+      if (tbl.querySelector("table")) return false;
       const txt = getText(tbl);
       const hasCode = /كود|رمز|code/i.test(txt);
       const hasSubject = /ماده|مادة|مقرر|course|subject/i.test(txt);
@@ -190,8 +191,8 @@
       if (hasCode && hasSubject && hasGrade) return true;
       return (tableRows || []).some(row => classifyAcademic(getRowText(row)).type === "courseRow");
     };
-    const semesterPlan = window.CUSemesterSequenceEngine?.buildPlan(allLeafTables, {
-      getRows: table => Array.from(table.querySelectorAll("tr")),
+    const semesterPlan = window.CUSemesterSequenceEngine?.buildPlan(allTables, {
+      getRows: table => Array.from(table.querySelectorAll("tr")).filter(row => row.closest("table") === table),
       getRowText,
       normalize: NLP.normalize,
       parseDate: NLP.parseDate,
@@ -199,7 +200,7 @@
     });
     let transcriptTables = semesterPlan
       ? semesterPlan.courseTables
-      : allLeafTables.filter(tbl => isCourseTable(tbl, Array.from(tbl.querySelectorAll("tr"))));
+      : allTables.filter(tbl => isCourseTable(tbl, Array.from(tbl.querySelectorAll("tr")).filter(row => row.closest("table") === tbl)));
 
     if (transcriptTables.length > 0) {
       let curStage = "master";
@@ -255,8 +256,11 @@
 
         // عناوين المراحل والفصول
         const isHeaderRow = r.querySelector("td[colspan]") || normRow.includes("بداية قيد") || academicHint.type === "masterHeader" || academicHint.type === "phdHeader";
-        if (academicHint.type === "semester1") currentSemester = "first";
-        if (academicHint.type === "semester2") currentSemester = "second";
+        // Registration-anchored table order is authoritative when both semester tables are found.
+        if (!(semesterPlan && semesterPlan.verified)) {
+          if (academicHint.type === "semester1") currentSemester = "first";
+          if (academicHint.type === "semester2") currentSemester = "second";
+        }
         if (academicHint.type === "registrationDate") {
           const registrationDate = NLP.parseDate(textRow);
           if (registrationDate && curStage === "master" && !masterRegDate) masterRegDate = registrationDate;
