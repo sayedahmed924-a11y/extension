@@ -18,15 +18,15 @@ function buildPlan(tables,helpers){
  const courseDescriptors=descriptors.filter(d=>isCourseTable(d.table,d.rows));
  const courseIndexes=new Set(courseDescriptors.map(d=>d.index));
  let stage="master";
- const stageAtTable=new Map();
- for(const item of flat){
+ flat.forEach(item=>{
   if(item.text.includes("دكتوراه")||item.text.includes("phd"))stage="phd";
   else if(item.text.includes("ماجستير")||item.text.includes("master"))stage="master";
-  if(item.rowIndex===0)stageAtTable.set(item.tableIndex,stage);
- }
+  item.stage=stage;
+ });
  // A group begins at each following course-header row containing the word "كود".
- const starts=flat.map((item,index)=>({...item,flatIndex:index,stage:stageAtTable.get(item.tableIndex)||stage}))
-  .filter(item=>item.flatIndex>flat.findIndex(x=>x===anchor)&&courseIndexes.has(item.tableIndex)&&CODE.test(item.text));
+ const anchorIndex=flat.findIndex(item=>item===anchor);
+ const starts=flat.map((item,index)=>({...item,flatIndex:index}))
+  .filter(item=>item.flatIndex>anchorIndex&&courseIndexes.has(item.tableIndex)&&CODE.test(item.text));
  const selected=starts.slice(0,2),rows=[],groups=[];
  selected.forEach((start,i)=>{
   const next=selected[i+1]||starts[i+1];
