@@ -1,6 +1,15 @@
 "use strict";
 importScripts("reconcile-engine.js");
 let commitQueue = Promise.resolve();
+// Remove legacy broad DOM/API evidence databases from earlier builds.
+chrome.runtime.onInstalled.addListener(() => {
+  try {
+    const request = indexedDB.deleteDatabase("CUAcademicEvidence");
+    request.onerror = () => {};
+    request.onblocked = () => {};
+  } catch (e) {}
+});
+
 const PERSONAL_FIELDS = new Set(["arName","enName","nationalId","birthCountry","dob"]);
 const TOP_FIELDS = new Set(["studentName","studentNameEn","hasTranscript","masterCourses","phdCourses","masterGpa","phdGpa","masterRegDate","phdRegDate","department","detectedLatestStage","thesis","personal"]);
 const THESIS_FIELDS = new Set(["arThesis","enThesis","facultyApprovalDate","universityApprovalDate"]);
