@@ -181,23 +181,25 @@
     // جمع جداول كشف الدرجات الفعلية فقط، مع استبعاد الجداول الحاوية.
     // تُعكس أولوية ربط الجداول بعلامات «بداية قيد»، بينما يظل ترتيب الصفوف
     // داخل كل جدول كما هو دون عكس المواد نفسها.
-    let transcriptTables = Array.from(
-      doc.querySelectorAll("#cont_win_3002_divTranscript table, [id*='divTranscript'] table")
-    ).filter(t => !t.querySelector("table"));
-
-    if (transcriptTables.length === 0) {
-      transcriptTables = Array.from(doc.querySelectorAll("table")).filter(tbl => {
-        if (tbl.querySelector("table")) return false;
-        const txt = getText(tbl);
-        if (txt.includes("كود") &&
-            (txt.includes("المادة") || txt.includes("مقرر")) &&
-            (txt.includes("التقدير") || txt.includes("درجة"))) return true;
-        // Accept alternate university table labels when the ensemble sees course-like rows.
-        return Array.from(tbl.querySelectorAll("tr")).some(row =>
-          classifyAcademic(getRowText(row)).type === "courseRow"
-        );
-      });
-    }
+    const allLeafTables = Array.from(doc.querySelectorAll("table")).filter(t => !t.querySelector("table"));
+    const isCourseTable = (tbl, tableRows) => {
+      const txt = getText(tbl);
+      const hasCode = /كود|رمز|code/i.test(txt);
+      const hasSubject = /ماده|مادة|مقرر|course|subject/i.test(txt);
+      const hasGrade = /تقدير|درجه|درجة|grade|mark/i.test(txt);
+      if (hasCode && hasSubject && hasGrade) return true;
+      return (tableRows || []).some(row => classifyAcademic(getRowText(row)).type === "courseRow");
+    };
+    const semesterPlan = window.CUSemesterSequenceEngine?.buildPlan(allLeafTables, {
+      getRows: table => Array.from(table.querySelectorAll("tr")),
+      getRowText,
+      normalize: NLP.normalize,
+      parseDate: NLP.parseDate,
+      isCourseTable
+    });
+    let transcriptTables = semesterPlan
+      ? semesterPlan.courseTables
+      : allLeafTables.filter(tbl => isCourseTable(tbl, Array.from(tbl.querySelectorAll("tr"))));
 
     if (transcriptTables.length > 0) {
       let curStage = "master";
@@ -212,43 +214,19 @@
       let detectedDept = "";
       let currentSemester = "";
 
-      const normCourseCode = (c) => NLP.normalize(c).replace(/\s+/g, "");
+      const normCourseCode = (c) => NLP.normalize(c).replace(/\\s+/g, "");
       const failingGrades = new Set(["F", "FA", "W", "I", "UW", "NP", "غ", "راسب"]);
 
       let colMap = { code: 3, subject: 2, hours: 1, grade: 0 };
-      const tableRows = transcriptTables.map(tbl => Array.from(tbl.querySelectorAll("tr")));
-
-      // تحديد آخر «بداية قيد» في ترتيب الشهادة الأصلي أولاً،
-      // حتى لا يؤدي عكس جداول الترمين إلى اختيار بداية قيد أقدم أو مختلفة.
-      let lastRegistrationTableIndex = -1;
-      let lastRegistrationRowIndex = -1;
-      for (let tableIndex = 0; tableIndex < tableRows.length; tableIndex++) {
-        for (let rowIndex = 0; rowIndex < tableRows[tableIndex].length; rowIndex++) {
-          if (NLP.normalize(getRowText(tableRows[tableIndex][rowIndex])).includes("بدايه قيد")) {
-            lastRegistrationTableIndex = tableIndex;
-            lastRegistrationRowIndex = rowIndex;
-          }
-        }
-      }
-
-      // الاحتفاظ بآخر بداية قيد وما يليها فقط.
-      // جدول بداية القيد يظل أولاً، ثم تُعكس جداول الفصول التالية
-      // ليظهر الترم الأول قبل الترم الثاني، دون عكس صفوف المواد داخل أي جدول.
-      let rows = [];
-      if (lastRegistrationTableIndex >= 0) {
-        const registrationRows = tableRows[lastRegistrationTableIndex].slice(lastRegistrationRowIndex);
-        const semesterRows = tableRows
-          .slice(lastRegistrationTableIndex + 1)
-          .reverse()
-          .flat();
-        rows = registrationRows.concat(semesterRows);
-      } else {
-        rows = tableRows.flat();
-      }
+      const rows = semesterPlan && semesterPlan.rows.length
+        ? semesterPlan.rows
+        : transcriptTables.flatMap(tbl => Array.from(tbl.querySelectorAll("tr")).map(row => ({ row, semester: "", role: "course" })));
 
       // جلب المواد صفاً بصف واحدة تلو الأخرى مع حفظ رقم الصف الفعلي rowIndex
       for (let i = 0; i < rows.length; i++) {
-        const r = rows[i];
+        const rowEntry = rows[i];
+        const r = rowEntry.row;
+        if (rowEntry.semester) currentSemester = rowEntry.semester;
         const textRow = getRowText(r);
         const normRow = NLP.normalize(textRow);
         const academicHint = classifyAcademic(textRow);
