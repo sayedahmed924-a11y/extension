@@ -312,9 +312,12 @@
 
         // رؤوس الأعمدة
         if ((textRow.includes("كود") && (textRow.includes("مقرر") || textRow.includes("المادة"))) || Array.from(r.querySelectorAll("td, th")).some(cell => ["columnCode","columnSubject","columnHours","columnGrade"].includes(classifyAcademic(getText(cell), { tag: "th" }).type))) {
-          const ths = Array.from(r.querySelectorAll("td, th")).map(c => NLP.normalize(getText(c)));
+          const headerCells = Array.from(r.querySelectorAll("td, th"));
+          const smartHeaderMap = window.CUTableIntelligence?.mapHeaders(headerCells, classifyAcademic);
+          if (smartHeaderMap && Object.keys(smartHeaderMap).length) Object.assign(colMap, smartHeaderMap);
+          const ths = headerCells.map(c => NLP.normalize(getText(c)));
           ths.forEach((colTitle, idx) => {
-            const columnHint = classifyAcademic(getText(r.querySelectorAll("td, th")[idx]), { tag: "th" }).type;
+            const columnHint = classifyAcademic(getText(headerCells[idx]), { tag: "th" }).type;
             if (colTitle.includes("كود") || columnHint === "columnCode") colMap.code = idx;
             else if (colTitle.includes("مقرر") || colTitle.includes("ماده") || columnHint === "columnSubject") colMap.subject = idx;
             else if (colTitle.includes("ساع") || columnHint === "columnHours") colMap.hours = idx;
@@ -452,7 +455,20 @@
       hasNewData = true;
     }
 
-    return hasNewData ? patch : null;
+    // Final field-level validation: reject malformed values; never manufacture replacements.
+    if (patch.personal && window.CUFieldValidation) {
+      for (const key of ["arName", "enName", "nationalId", "birthCountry"]) {
+        if (patch.personal[key] !== undefined) {
+          const checked = window.CUFieldValidation.validate(key, patch.personal[key]);
+          if (!checked.valid) delete patch.personal[key];
+          else patch.personal[key] = checked.normalized || patch.personal[key];
+        }
+      }
+      if (!patch.personal.arName) delete patch.studentName;
+      if (!patch.personal.enName) delete patch.studentNameEn;
+      if (!Object.keys(patch.personal).length) delete patch.personal;
+    }
+    return hasNewData && Object.keys(patch).length ? patch : null;
   }
 
   function executeFastExtraction() {
