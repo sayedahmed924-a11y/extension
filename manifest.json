@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "نظام استخراج وطباعة شهادات الدراسات العليا الذكي",
-  "version": "48.0",
+  "version": "49.0",
   "description": "استخراج الحقول الأكاديمية المطلوبة فقط دون حفظ لقطات عامة أو استجابات الشبكة",
   "permissions": [
     "storage",
@@ -19,8 +19,13 @@
         "*://gchreg.eng.cu.edu.eg/*"
       ],
       "js": [
+        "engines/normalization-engine.js",
         "neural-engine.js",
         "ensemble-engine.js",
+        "engines/semantic-engine.js",
+        "engines/table-intelligence-engine.js",
+        "engines/validation-engine.js",
+        "engines/intelligent-ensemble-engine.js",
         "content.js"
       ],
       "run_at": "document_idle",
