@@ -20,30 +20,20 @@
         "*://gchreg.eng.cu.edu.eg/*"
       ],
       "js": [
-        "neural-engine.js",
-        "ensemble-engine.js",
-        "capture-engine.js",
-        "layout-engine.js",
-        "completeness-engine.js",
-        "dedup-engine.js",
-        "normalization-engine.js",
-        "frame-merge-engine.js",
-        "deep-dom-engine.js",
-        "virtual-grid-engine.js",
-        "pagination-engine.js",
-        "multistate-engine.js",
-        "integrity-engine.js",
-        "advanced-engines.js",
-        "content.js"
+        "api-capture-main.js"
       ],
-      "run_at": "document_idle",
-      "all_frames": true
-    }
-  ],
-  "content_scripts": [
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
     {
-      "matches": ["*://*.cu.edu.eg/*", "*://gchreg.eng.cu.edu.eg/*"],
-      "js": ["api-capture-main.js"],
+      "matches": [
+        "*://*.cu.edu.eg/*",
+        "*://gchreg.eng.cu.edu.eg/*"
+      ],
+      "js": [
+        "api-capture-main.js"
+      ],
       "run_at": "document_start",
       "all_frames": true,
       "world": "MAIN"
