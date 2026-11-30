@@ -1,11 +1,11 @@
 "use strict";
 const assert=require("node:assert/strict");
-for(const f of ["ocr-engine","pdf-engine","layout-engine","completeness-engine","dedup-engine","normalization-engine","frame-merge-engine","advanced-engines","reconcile-engine"])require("../"+f+".js");
+for(const f of ["layout-engine","completeness-engine","dedup-engine","normalization-engine","frame-merge-engine","advanced-engines","reconcile-engine"])require("../"+f+".js");
 const n=globalThis.CUNormalizationEngine;assert.equal(n.digits("٢٠٢٤/١٠/٠١"),"2024/10/01");assert.equal(n.normalizeDate("١/٢/٢٠٢٤"),"2024-02-01");assert.equal(n.countryEnglish("مصر"),"Egypt");
 const d=globalThis.CUDedupEngine.deduplicate([{code:"A1",subject:"Math",grade:"A"},{code:"A1",subject:"Math",grade:"A"},{code:"A1",subject:"Math",grade:"B"},{sourceRowId:"same",code:"A1"},{sourceRowId:"same",code:"A1"}]);assert.equal(d.rows.length,4,"ambiguous identical attempts survive; only explicit duplicate source IDs are removed");
 const snap={counts:{tables:1,rows:2,cells:6},tables:[{tableIndex:0,rows:[{rowIndex:0,cells:[{text:"كود المقرر"},{text:"اسم المقرر"},{text:"التقدير"}]},{rowIndex:1,cells:[{text:"M1"},{text:"Math"},{text:"A"}]}]}]};const layout=globalThis.CULayoutEngine.analyze(snap);assert.equal(layout.summary.recognizedTables,1);assert.equal(layout.tables[0].dataRows[0].values.code,"M1");
 const audit=globalThis.CUCompletenessEngine.audit(snap,layout,{summary:{unclassifiedRows:0}});assert.equal(audit.status,"checked");
 const grouped=globalThis.CUFrameMergeEngine.merge([], [{personal:{nationalId:"123"}},{personal:{nationalId:"123"}},{studentName:"Ahmed"}]);assert.equal(grouped.groups.length,1);assert.equal(grouped.unassignedPatches,1);
 const record=globalThis.CUReconcileEngine.mergeRecord({}, {advancedExtractionAudit:{completeness:{status:"checked"}}});assert.equal(record.advancedExtractionAudit.completeness.status,"checked");
-assert.equal(globalThis.CUOCREngine.available(),false);assert.equal(globalThis.CUPDFEngine.available(),false);
+const advanced=globalThis.CUAdvancedEngines.audit(snap,{summary:{unclassifiedRows:0}});assert.equal("ocr" in advanced.engines,false);assert.equal("pdf" in advanced.engines,false);
 console.log("Advanced extraction engines tests passed.");
