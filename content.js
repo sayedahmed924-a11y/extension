@@ -463,12 +463,34 @@
     return hasNewData ? patch : null;
   }
 
+  let apiEvidenceQueue = [];
+  window.addEventListener("message", event => {
+    if (event.source !== window || event.origin !== window.location.origin) return;
+    const message = event.data;
+    if (!message || message.channel !== "CU_API_CAPTURE_V1" || !message.payload) return;
+    const item = message.payload;
+    if (typeof item.url !== "string" || !item.url.startsWith(window.location.origin + "/")) return;
+    if (apiEvidenceQueue.length >= 30) apiEvidenceQueue.shift();
+    apiEvidenceQueue.push(item);
+    scheduleExtraction();
+  });
+
   function executeFastExtraction() {
     let patches = [];
     let snapshots = [];
     const collect = doc => {
       if (window.CUCaptureEngine) {
-        try { const raw = window.CUCaptureEngine.capture(doc); if (raw) snapshots.push(raw); } catch (e) {}
+        try {
+          const raw = window.CUCaptureEngine.capture(doc);
+          if (raw) {
+            raw.deepDOM = window.CUDeepDOMEngine?.capture(doc) || null;
+            raw.virtualGrids = window.CUVirtualGridEngine?.scan(doc) || [];
+            raw.pagination = window.CUPaginationEngine?.inspect(doc) || null;
+            raw.multiState = window.CUMultiStateEngine?.inspect(doc) || null;
+            raw.integrity = window.CUIntegrityEngine?.audit(raw, raw.deepDOM, raw.virtualGrids, raw.pagination) || null;
+            snapshots.push(raw);
+          }
+        } catch (e) {}
       }
       const patch = extractDocumentData(doc);
       if (patch) patches.push(patch);
@@ -485,7 +507,8 @@
     }
     if (patches.length === 0 && snapshots.length === 0) return;
 
-    chrome.runtime.sendMessage({ action: "CU_COMMIT_EXTRACTION", patches, snapshots }, response => {
+    const apiResponses = apiEvidenceQueue.splice(0, 30);
+    chrome.runtime.sendMessage({ action: "CU_COMMIT_EXTRACTION", patches, snapshots, apiResponses }, response => {
       if (chrome.runtime.lastError) return;
     });
   }
